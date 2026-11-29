@@ -34,10 +34,17 @@ try {
   }
  }
  await page.goto(base+'/news',{waitUntil:'networkidle'});
- const card=page.locator('.jhd-card a.jhd-card-media').first();
- const target=await card.getAttribute('href');
- await card.click(); await page.waitForLoadState('networkidle');
- check(new URL(page.url()).pathname!=='/news','card image navigates to actual content');
+ // Cards stretch their visible title link (.stretched-link) over the whole
+ // card by design, so the media anchor is deliberately untabbable and is
+ // never the element a click reaches — the stretched link is. Click the way
+ // a user clicks instead of bypassing the overlay with force:true.
+ const firstCard=page.locator('.jhd-card').first();
+ const mediaLink=firstCard.locator('a.jhd-card-media');
+ const target=await mediaLink.getAttribute('href');
+ const overlap=firstCard.locator('a.stretched-link');
+ check(await overlap.getAttribute('href')===target,'media and title links point to the same content');
+ await overlap.click(); await page.waitForLoadState('networkidle');
+ check(new URL(page.url()).pathname!=='/news','card title link navigates to actual content');
  check(await page.locator('dialog[open],.jhd-lightbox.is-open').count()===0,'no unexpected popup');
  for(const link of await page.locator('.jhd-post-nav-wrap a, [aria-labelledby="related-heading"] a').evaluateAll(a=>[...new Set(a.map(x=>x.href))])) {
   const r=await context.request.get(link); check(r.status()===200,'related/neighbour destination '+link);
