@@ -79,8 +79,14 @@ Node v22.22.3 — PHP CLI موجود **نیست**. fixture ایزوله از `te
 | sitemap.xml (pretty، production-mode GET) | ✅ robots.txt پالیسی تولید و public hubs راستی‌آزمایی شد |
 | `npm run test:http` | ⚠️ در این sandbox ابتدا همهٔ GET/adminها PASS می‌شود، سپس روی multipart POST (خط ~۱۳۷) سرور dev تک‌رشته‌ای گیر می‌کند — **نقص شناخته‌شدهٔ sandbox**، نه اپ؛ assert جدید sitemap جداگانه با curl تأیید شد؛ توصیه: اتصال این تست یا جایگزین آن به CI |
 | `npm run test:phase2` | ❌ همان گیر multipart روی `/admin/topics/` — تست اجرا نشد؛ fixture پس از شکست به حالت اولیه بازگردانده شد (md5 تأیید شد) |
-| `npm run test:editorial`, `test:upload-ownership` | ⛔ PHP CLI محلی نیست؛ در CI (php-syntax.yml) اجرا می‌شوند |
-| `test:direct-upload`, `test:browser`, `test:editorial-browser` | ⛔ مرورگر Playwright از شبکهٔ این محیط دانلود نمی‌شود (CDN مسدود)؛ `test:direct-upload` در CI (production-e2e.yml) اجرا می‌شود |
+| `npm run test:editorial`, `test:upload-ownership` | ✅ در CI سبز (php-lint، ۱۵ ثانیه). محلی با «پلی php-node» همین اسکریپت‌ها اجرا شدند: editorial **۵۳/۵۳**، user-directory **۳۱۵/۳۱۵**، polish **۸۱/۸۱ در هر دو حالت pretty و query**، storage-tus-endpoint **۱۹/۱۹**، upload-ownership **۱۵/۱۵**، security.php **۶۸/۶۸** |
+| CI — `php-lint` (اجرای «Rich text and sitemap regression checks») | ❌ در push اول قرمز شد: `tests/polish.php` بند «no private/empty/redirect surface p=topic» را با سیاست قدیمی (عدم انتشار هاب موضوع) علیه fixture دارای ۱۶ موضوع اجرا می‌کرد و همیشه شکست می‌خورد. `tests/polish.php` به‌روز شد (بند تازه: حضور `mahdaviat` در sitemap). پس از اصلاح: **php-lint سبز (۱۵ ثانیه)** |
+| CI — `homepage-audit` (job «Seeded local instance») | ❌ در همان گام «Editorial browser regression» روی main (`deb3fb6`، ۲۰۲۶-۱۱-۲۲) و commitهای قبلی هم به‌همان شکل قرمز است — **شکست مزمن و از پیش موجود**، نه رگرسیون این شاخه. گام‌های قبلی همان job (homepage-settings ✅ ۶۵ و compact ✅ ۷۸) روی CI ما سبز شدند |
+| CI — `seo-audit` | ✅ موفق؛ هاب‌های عمومی موضوع (۲۶ هاب + `/topics`) همه «self-canonical + index,follow» گزارش شدند |
+| CI — `responsive-audit` («Real upload path against a Blob API simulator») | ✅ ۴۹ بررسی آپلود Blob (شامل بدون GD) سبز |
+| CI — `production-e2e` (probe بدون احراز هویت) | ✅ سبز: همهٔ هدرهای امنیتی، بسته‌بودن مسیرهای ادمین بدون نشست، 404 مسیرهای حساس/پیکربندی |
+| CI — `perf-audit` | ✅ سبز؛ روی پیش‌نمایش این commit اندازه‌گیری واقعی انجام داد (مثلاً `/` با TTFB میانیه ~۱۳۵ms، `/login` ~۵۸۸ms) |
+| `test:direct-upload`, `test:browser`, `test:editorial-browser` | ⛔ مرورگر Playwright محلی از شبکهٔ این محیط دانلود نمی‌شود؛ در CI توسط seo/responsive/production-e2e پوشش داده می‌شود |
 | مشاهدهٔ دستی (`curl`) | ✅ /, /news, /articles, /books, /lessons, /topics, /media, /reports, /search, /login, /register → ۲۰۰؛ سئو هدرها، OG/Twitter tags، breadcrumb و Organization JSON-LD در کد موجود |
 
 نتیجهٔ مهم: هرچه این sandbox توان اجرای آن را داشت، PASS شد. موارد بلاک‌شده همه پایهٔ اجرایی دارند (CI یا آپلود واقعی در محیط اپراتور) و **به‌عنوان «تصویب‌شده» گزارش نمی‌شوند**.
@@ -115,7 +121,10 @@ Node v22.22.3 — PHP CLI موجود **نیست**. fixture ایزوله از `te
   - `3807711` feat(sitemap): publish public topic hubs
   - `2f938ee` fix(topics): real-date sort, real pagination, batched counts, no N+1
   - `5783828` fix(forms): double-submit guard for POST forms
-  - (این گزارش جداگانه commit می‌شود)
-- Preview زنده: http://127.0.0.1:8080 (پروسهٔ `JHD preview site`، `JHD_PRETTY_URLS=true`، fixture SQLite) — راستی‌آزمایی دستی و تست‌ها روی همین انجام شد؛ در مرورگر شما همان لینک preview e2b قابل‌مشاهده است.
+  - `6030b6e` docs(audit): Persian full audit report
+  - `c6b0692` docs(audit): add PR #51 link
+  - `65acc6f` test(polish): encode the new sitemap contract for public topic hubs
+- Preview زنده: http://127.0.0.1:8080 (پروسهٔ `JHD preview site`، `JHD_PRETTY_URLS=true`، fixture SQLite) — راستی‌آزمایی دستی و تست‌ها روی همین انجام شد. **پیش‌نمایش Vercel هم برای این commit ساخته شد** (پیوند در بخش Deployments PR؛ production دست‌نخورده).
 - PR باز شد: https://github.com/hajiahmadandishmand41-code/jametulhoda/pull/51
+- CI روی `65acc6f`: php-lint ✅، mobile-api ✅، Local PHP bootstrap (PostgreSQL) ✅، perf ✅، seo-audit ✅ (هاب‌های موضوع self-canonical/indexable)، responsive (Blob simulator) ✅، production-e2e probe ✅، Vercel ✅ — تنها قرمز: homepage-audit (همان گام پیش‌موجود روی main).
 - مستقرسازی production: **نیازمند تأیید صریح شما**؛ تا آن زمان هیچ تغییری در `jametulhoda.vercel.app` اعمال نشده است.
