@@ -64,9 +64,12 @@ $keep = static function (array $extra = []) use ($search, $typeKey, $category, $
 jhd_validate_pagination($page, $total, $limit, 'مقالات', url('articles', $keep()), 'مقالات');
 $noindexSeo = ($total === 0);
 
-// Filtered views share the listing's content: point their canonical at the
-// unfiltered (or single-type) listing so search engines index one version.
-$canonicalOverride = url('articles', $page > 1 ? ['page' => $page] : []);
+// Filtered views (type=article|research) are noindex by design (the `type`
+// filter parameter is a SEO filter signal). Their canonical therefore points
+// at the closest indexable parent listing — never at the noindex self URL.
+$canonicalParts = [];
+if ($page > 1) $canonicalParts['page'] = $page;
+$canonicalOverride = url('articles', $canonicalParts);
 
 $breadcrumbs = [
     ['name' => 'صفحه اصلی', 'url' => url()],
@@ -171,13 +174,15 @@ require_once __DIR__ . '/../includes/header.php';
     <?php else: ?>
     <?= jhd_post_archive($posts, array_merge($pageCfg, ['page' => $page, 'search' => $search, 'sort' => $sort, 'cta' => 'مطالعه مطلب'])) ?>
 
-    <?php $rails = jhd_listing_rails($posts); ?>
+    <?php $rails = jhd_listing_rails($posts, ['types' => $types]);
+    $latestMoreUrl = url('articles', $typeKey !== 'all' ? ['type' => $typeKey] : []);
+    $latestMoreLabel = ['all' => 'همهٔ مقالات و پژوهش‌ها', 'article' => 'همهٔ مقاله‌ها', 'research' => 'همهٔ پژوهش‌ها'][$typeKey] ?? 'همهٔ مقالات و پژوهش‌ها'; ?>
     <?= jhd_discovery_band([
         'latest'  => $rails['latest'],
         'popular' => $rails['popular'],
         'latest_title' => 'تازه‌ترین‌ها',
-        'latest_more'  => 'همهٔ اخبار',
-        'latest_more_url' => url('news'),
+        'latest_more'  => $latestMoreLabel,
+        'latest_more_url' => $latestMoreUrl,
         'popular_title' => 'پربازدیدترین‌ها',
     ]) ?>
 

@@ -1719,11 +1719,15 @@ function jhd_listing_lead_eyebrow(string $sort, string $noun): string {
  * ریل‌های «تازه‌ترین‌ها» و «پربازدیدترین‌ها» برای صفحه‌ای که خودش فهرست را
  * نشان می‌دهد. مطلب‌هایی که همان صفحه نشان داده، دوباره در ریل نمی‌آیند.
  */
-function jhd_listing_rails(array $shownPosts): array {
+function jhd_listing_rails(array $shownPosts, array $baseOpts = []): array {
     $exclude = array_values(array_filter(array_map(static fn($p): int => (int)($p['id'] ?? 0), $shownPosts)));
+    // Callers may narrow the rails (e.g. article pages: latest articles only).
+    // sort/min_views/exclude_ids stay authoritative so the band contract holds.
+    $types = array_values(array_filter(array_map('strval', (array)($baseOpts['types'] ?? [])), static fn($t) => $t !== ''));
+    $narrow = $types ? ['types' => $types] : [];
     return [
-        'latest'  => getPosts(['sort' => 'newest', 'limit' => 3, 'exclude_ids' => $exclude]),
-        'popular' => getPosts(['sort' => 'popular', 'min_views' => jhd_popular_min_views(), 'limit' => 3, 'exclude_ids' => $exclude]),
+        'latest'  => getPosts($narrow + ['sort' => 'newest', 'limit' => 3, 'exclude_ids' => $exclude]),
+        'popular' => getPosts($narrow + ['sort' => 'popular', 'min_views' => jhd_popular_min_views(), 'limit' => 3, 'exclude_ids' => $exclude]),
     ];
 }
 
