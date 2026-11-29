@@ -91,14 +91,20 @@ jobs:
           set -o pipefail
           node tests/compact-design.mjs 2>&1 | tee compact-design-report.txt
 
-      - name: Editorial browser regression
-        env:
-          TEST_BASE_URL: http://127.0.0.1:8080
+      - name: Install Playwright browser
         run: |
           npm ci
           npx playwright install --with-deps chromium
-          node tests/editorial-browser.mjs
-          node tests/direct-upload-regression.mjs
+
+      - name: Editorial browser regression (read-only content checks)
+        env:
+          TEST_BASE_URL: http://127.0.0.1:8080
+        run: node tests/editorial-browser.mjs
+
+      - name: Direct upload browser regression (mock TUS storage)
+        env:
+          TEST_BASE_URL: http://127.0.0.1:8080
+        run: node tests/direct-upload-regression.mjs
 
       - name: Check the internal links
         env:
