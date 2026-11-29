@@ -1859,6 +1859,27 @@ function getMediaByTopic(int $topicId, int $limit = 6, string $sort = 'newest', 
     }
 }
 
+/**
+ * فرزندان همهٔ موضوع‌ها در یک کوئری (برای کارت‌های موضوع).
+ * کلید آرایه شناسهٔ والد است؛ خروجی فقط فرزندان فعالِ مرتب‌شده.
+ *
+ * @return array<int, array<int, array>>
+ */
+function getTopicChildrenMap(): array {
+    static $map = null;
+    if ($map !== null) return $map;
+    $map = [];
+    try {
+        foreach (getDB()->query('SELECT * FROM topics WHERE is_active = 1 AND parent_id IS NOT NULL ORDER BY sort_order ASC, name ASC')->fetchAll() as $row) {
+            $map[(int)$row['parent_id']][] = $row;
+        }
+        foreach ($map as $rows) jhd_prime_topic_cache($rows);
+    } catch (Throwable) {
+        $map = [];
+    }
+    return $map;
+}
+
 // ─── Lessons with collections ─────────────────────────────────────────────────
 
 function getLessons(array $opts = []): array {
@@ -4437,25 +4458,43 @@ function jhd_topic_content_counts(array $topicIds): array {
     foreach ($roots as $id) $out[$id] = ['posts' => 0, 'lessons' => 0, 'books' => 0];
     if (!$roots) return $out;
 
-    // شمارش خام هر موضوع (بدون زیرموضوع) با سه کوئری گروهی
-    $raw = ['posts' => [], 'lessons' => [], 'books' => []];
-    $queries = [
-        'posts'   => "SELECT pt.topic_id AS tid, COUNT(DISTINCT p.id) AS total FROM post_topics pt JOIN posts p ON p.id = pt.post_id WHERE p.status='published' GROUP BY pt.topic_id",
-        'lessons' => "SELECT lt.topic_id AS tid, COUNT(DISTINCT l.id) AS total FROM lesson_topics lt JOIN lessons l ON l.id = lt.lesson_id WHERE l.status='published' GROUP BY lt.topic_id",
-        'books'   => "SELECT bt.topic_id AS tid, COUNT(DISTINCT b.id) AS total FROM book_topics bt JOIN books b ON b.id = bt.book_id WHERE b.status='published' GROUP BY bt.topic_id",
+    /*
+     * سه کوئری گروهی، هر کدام «جفت (موضوع, شناسهٔ محتوا)» را برمی‌گرداند؛
+     * سپس برای هر ریشه شمارشِ DISTINCT روی اجتماع زیرفضا انجام می‌شود.
+     * (نسخهٔ قبلی شمار خام هر موضوع را با هم جمع می‌زد که مطلب تگ‌شده روی
+     * والد و فرزند را دو بار می‌شمرد.) نتیجه با countPostsByTopic و هم‌خانواده‌هایش
+     * یکسان است.
+     */
+    $sources = [
+        'posts'   => "SELECT pt.topic_id AS tid, p.id AS eid FROM post_topics pt JOIN posts p ON p.id = pt.post_id WHERE p.status='published'",
+        'lessons' => "SELECT lt.topic_id AS tid, l.id AS eid FROM lesson_topics lt JOIN lessons l ON l.id = lt.lesson_id WHERE l.status='published'",
+        'books'   => "SELECT bt.topic_id AS tid, b.id AS eid FROM book_topics bt JOIN books b ON b.id = bt.book_id WHERE b.status='published'",
     ];
-    foreach ($queries as $key => $sql) {
+    $pairs = ['posts' => [], 'lessons' => [], 'books' => []];
+    $db = getDB();
+    foreach ($sources as $key => $sql) {
         try {
-            foreach (getDB()->query($sql)->fetchAll() as $row) $raw[$key][(int)$row['tid']] = (int)$row['total'];
+            foreach ($db->query($sql)->fetchAll() as $row) {
+                $pairs[$key][(int)$row['tid']][(int)$row['eid']] = true;
+            }
         } catch (Throwable) {
             // شمارش نمایشی است؛ نبودنش نباید صفحه را از کار بیندازد.
         }
     }
+    $acc = [];
     foreach ($roots as $id) {
         foreach (getTopicScopeIds($id) as $scopeId) {
-            $out[$id]['posts']   += $raw['posts'][$scopeId] ?? 0;
-            $out[$id]['lessons'] += $raw['lessons'][$scopeId] ?? 0;
-            $out[$id]['books']   += $raw['books'][$scopeId] ?? 0;
+            foreach ($pairs as $key => $byTid) {
+                if (isset($byTid[$scopeId])) {
+                    // اتحاد با کلید=شناسه، تکراری‌ها را حذف می‌کند.
+                    $acc[$id][$key] = ($acc[$id][$key] ?? []) + $byTid[$scopeId];
+                }
+            }
+        }
+    }
+    foreach ($roots as $id) {
+        foreach (['posts', 'lessons', 'books'] as $key) {
+            $out[$id][$key] = isset($acc[$id][$key]) ? count($acc[$id][$key]) : 0;
         }
     }
     return $out;

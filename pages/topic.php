@@ -154,7 +154,7 @@ require __DIR__ . '/../includes/header.php';
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
       <div class="small text-muted">
         مجموع محتوای مرتبط در این صفحه:
-        <strong><?= jhd_persian_digits(count($posts) + count($books) + count($lessons)) ?></strong> مورد
+        <strong><?= jhd_persian_digits(count($posts) + count($books) + count($lessons) + count($mediaItems)) ?></strong> مورد
       </div>
       <div class="d-flex flex-wrap align-items-center gap-1 small">
         <span class="text-muted ms-1">مرتب‌سازی:</span>
