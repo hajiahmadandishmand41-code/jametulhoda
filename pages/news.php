@@ -114,7 +114,7 @@ require_once __DIR__ . '/../includes/header.php';
 
         <?= jhd_post_archive($posts, array_merge($pageCfg, ['page' => $page, 'search' => $search, 'sort' => $sort])) ?>
 
-    <?php $rails = jhd_listing_rails($posts); ?>
+    <?php $rails = jhd_listing_rails($posts, ['types' => ['news', 'announcement']]); ?>
     <?= jhd_discovery_band([
         'latest'  => $rails['latest'],
         'popular' => $rails['popular'],
@@ -122,6 +122,8 @@ require_once __DIR__ . '/../includes/header.php';
         'latest_more'  => 'همهٔ اخبار',
         'latest_more_url' => url('news'),
         'popular_title' => 'پربازدیدترین‌ها',
+        'popular_more'  => 'همهٔ مقالات و پژوهش‌ها',
+        'popular_more_url' => url('articles'),
     ]) ?>
 
         <!-- صفحه‌بندی -->

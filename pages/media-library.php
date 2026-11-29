@@ -133,13 +133,17 @@ require_once __DIR__ . '/../includes/header.php';
       endforeach; ?>
     <?= jhd_grid_close() ?>
 
+    <?php $railNews = getPosts(['types' => ['news', 'announcement'], 'sort' => 'newest', 'limit' => 3]);
+    $railPopular = getPosts(['types' => ['article', 'research'], 'sort' => 'popular', 'min_views' => jhd_popular_min_views(), 'limit' => 3]); ?>
     <?= jhd_discovery_band([
-        'latest'  => getLatestPosts(5),
-        'popular' => getMostViewedPosts(5),
+        'latest'  => $railNews,
+        'popular' => $railPopular,
         'latest_title' => 'تازه‌ترین‌ها',
         'latest_more'  => 'همهٔ اخبار',
         'latest_more_url' => url('news'),
         'popular_title' => 'پربازدیدترین‌ها',
+        'popular_more'  => 'همهٔ مقالات و پژوهش‌ها',
+        'popular_more_url' => url('articles'),
     ]) ?>
     <?php endif; ?>
 
