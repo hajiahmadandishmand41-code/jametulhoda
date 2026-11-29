@@ -81,7 +81,7 @@ Node v22.22.3 — PHP CLI موجود **نیست**. fixture ایزوله از `te
 | `npm run test:phase2` | ❌ همان گیر multipart روی `/admin/topics/` — تست اجرا نشد؛ fixture پس از شکست به حالت اولیه بازگردانده شد (md5 تأیید شد) |
 | `npm run test:editorial`, `test:upload-ownership` | ✅ در CI سبز (php-lint، ۱۵ ثانیه). محلی با «پلی php-node» همین اسکریپت‌ها اجرا شدند: editorial **۵۳/۵۳**، user-directory **۳۱۵/۳۱۵**، polish **۸۱/۸۱ در هر دو حالت pretty و query**، storage-tus-endpoint **۱۹/۱۹**، upload-ownership **۱۵/۱۵**، security.php **۶۸/۶۸** |
 | CI — `php-lint` (اجرای «Rich text and sitemap regression checks») | ❌ در push اول قرمز شد: `tests/polish.php` بند «no private/empty/redirect surface p=topic» را با سیاست قدیمی (عدم انتشار هاب موضوع) علیه fixture دارای ۱۶ موضوع اجرا می‌کرد و همیشه شکست می‌خورد. `tests/polish.php` به‌روز شد (بند تازه: حضور `mahdaviat` در sitemap). پس از اصلاح: **php-lint سبز (۱۵ ثانیه)** |
-| CI — `homepage-audit` (job «Seeded local instance») | ❌ در همان گام «Editorial browser regression» روی main (`deb3fb6`، ۲۰۲۶-۱۱-۲۲) و commitهای قبلی هم به‌همان شکل قرمز است — **شکست مزمن و از پیش موجود**، نه رگرسیون این شاخه. گام‌های قبلی همان job (homepage-settings ✅ ۶۵ و compact ✅ ۷۸) روی CI ما سبز شدند |
+| CI — `homepage-audit` (job «Seeded local instance») | ❌→✅ ریشه‌یابی، اصلاح و اکنون **سبز** (گام مرورگر ۴۰ ثانیه). شکست ۴۰/۴۰ اجرا (از جمله main) یک جایگاه: Playwright روی `.jhd-card a.jhd-card-media` با «Timeout 30000ms» می‌ایستاد چون این anchor عمداً `tabindex="-1"` است و لینک مرئی `.stretched-link` روی کل کارت overlay دارد — دقیقاً طبق طراحی. تست اکنون همان‌طور که کاربر کلیک می‌کند کلیک می‌کند (stretched-link همان کارت) و بررسی می‌کند هر دو href یکی‌اند. شواهد: workflow خروجی تست‌های مرورگر را به‌صورت «کامنت commit» منتشر می‌کند؛ نتایج سبز: **۷۱ بررسی editorial-browser**، **۲/۲ فایل direct-upload** (+ همهٔ حالت‌های شکست)، **۲۲۳ URL داخلی**، **۲۳۳/۲۳۳ HTTP content و ۲۶/۲۶ privacy** |
 | CI — `seo-audit` | ✅ موفق؛ هاب‌های عمومی موضوع (۲۶ هاب + `/topics`) همه «self-canonical + index,follow» گزارش شدند |
 | CI — `responsive-audit` («Real upload path against a Blob API simulator») | ✅ ۴۹ بررسی آپلود Blob (شامل بدون GD) سبز |
 | CI — `production-e2e` (probe بدون احراز هویت) | ✅ سبز: همهٔ هدرهای امنیتی، بسته‌بودن مسیرهای ادمین بدون نشست، 404 مسیرهای حساس/پیکربندی |
@@ -124,7 +124,11 @@ Node v22.22.3 — PHP CLI موجود **نیست**. fixture ایزوله از `te
   - `6030b6e` docs(audit): Persian full audit report
   - `c6b0692` docs(audit): add PR #51 link
   - `65acc6f` test(polish): encode the new sitemap contract for public topic hubs
+  - `bea957e` docs(audit): record real CI outcomes
+  - `d30363a` ci(homepage-audit): split the browser step into three named steps
+  - `e41ab8c` ci(homepage-audit): tee browser output and publish commit evidence
+  - `ac0fec4` fix(test): click the card's stretched-link like a user
 - Preview زنده: http://127.0.0.1:8080 (پروسهٔ `JHD preview site`، `JHD_PRETTY_URLS=true`، fixture SQLite) — راستی‌آزمایی دستی و تست‌ها روی همین انجام شد. **پیش‌نمایش Vercel هم برای این commit ساخته شد** (پیوند در بخش Deployments PR؛ production دست‌نخورده).
 - PR باز شد: https://github.com/hajiahmadandishmand41-code/jametulhoda/pull/51
-- CI روی `65acc6f`: php-lint ✅، mobile-api ✅، Local PHP bootstrap (PostgreSQL) ✅، perf ✅، seo-audit ✅ (هاب‌های موضوع self-canonical/indexable)، responsive (Blob simulator) ✅، production-e2e probe ✅، Vercel ✅ — تنها قرمز: homepage-audit (همان گام پیش‌موجود روی main).
+- CI روی `ac0fec4`: **همهٔ چک‌ها سبز** — homepage-audit (شامل editorial-browser و HTTP کامل) ✅، php-lint ✅، mobile-api ✅، Local PHP bootstrap (PostgreSQL) ✅، perf ✅، seo-audit ✅، responsive (Blob simulator) ✅، production-e2e probe ✅ و Vercel ✅.
 - مستقرسازی production: **نیازمند تأیید صریح شما**؛ تا آن زمان هیچ تغییری در `jametulhoda.vercel.app` اعمال نشده است.
