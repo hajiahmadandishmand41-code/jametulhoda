@@ -301,3 +301,35 @@ document.querySelectorAll('[data-copy-link]').forEach(function (btn) {
         }
     });
 });
+
+// ─── 5. Double-submit guard ───────────────────────────────────────────────────
+// Posting the same admin/public form twice (double tap on «ذخیره») creates
+// duplicate content. The first submit proceeds; duplicates are swallowed.
+// Programmatic re-submits from the direct-upload and image-optimise bridges
+// carry data-jhd-direct-ready="1" / data-upload-optimized="done" and are never
+// blocked. Buttons stay enabled for requestSubmit(); pointer-events only stop
+// further *clicks* while the form is on its way out.
+(function jhdDoubleSubmitGuard() {
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (!form || form.tagName !== 'FORM') return;
+        var method = (form.getAttribute('method') || 'get').toLowerCase();
+        if (method === 'get') return;
+        if (form.dataset.jhdDirectBusy === '1') return; // direct-upload bridge owns this submit
+        if (event.defaultPrevented) return;             // another handler already owns it
+        if (form.dataset.jhdDirectReady === '1' || form.dataset.uploadOptimized === 'done') return; // programmatic re-submit
+        if (form.dataset.jhdSubmitting === '1') {
+            event.preventDefault();
+            return;
+        }
+        form.dataset.jhdSubmitting = '1';
+        form.classList.add('jhd-form-submitting');
+        // If the page does not navigate (e.g. a client-side handler consumed
+        // the submit, or a fetch-based form), release the guard so the form
+        // can be submitted again once the editor fixes the problem.
+        window.setTimeout(function () {
+            delete form.dataset.jhdSubmitting;
+            form.classList.remove('jhd-form-submitting');
+        }, 15000);
+    }, true);
+})();

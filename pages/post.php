@@ -376,10 +376,10 @@ require_once __DIR__ . '/../includes/header.php';
      */
     $railsCfg = jhd_content_rails_settings();
     $railLatest = $railsCfg['latest_enabled']
-        ? getPosts(['sort' => 'newest', 'limit' => $railsCfg['latest_count'], 'exclude_ids' => [(int)$post['id']]])
+        ? getPosts(['types' => ['news', 'announcement'], 'sort' => 'newest', 'limit' => $railsCfg['latest_count'], 'exclude_ids' => [(int)$post['id']]])
         : [];
     $railPopular = $railsCfg['popular_enabled']
-        ? getPosts(['sort' => 'popular', 'min_views' => $railsCfg['min_views'], 'limit' => $railsCfg['popular_count'], 'exclude_ids' => [(int)$post['id']]])
+        ? getPosts(['types' => ['article', 'research'], 'sort' => 'popular', 'min_views' => $railsCfg['min_views'], 'limit' => $railsCfg['popular_count'], 'exclude_ids' => [(int)$post['id']]])
         : [];
     ?>
 
@@ -401,7 +401,7 @@ require_once __DIR__ . '/../includes/header.php';
         'title' => 'پربازدیدترین‌ها',
         'icon'  => 'bi-eye',
         'id'    => 'jhd-rail-popular',
-        'more'  => 'همهٔ مطالب',
+        'more'  => 'همهٔ مقالات و پژوهش‌ها',
         'more_url' => url('articles'),
     ]) ?>
     </div>

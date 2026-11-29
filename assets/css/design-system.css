@@ -5115,3 +5115,11 @@ h1,h2,h3,h4,h5,h6,.jhd-section-head h2,.jhd-auth-card h1 {
   aspect-ratio: 16 / 9;
 }
 
+
+/* Double-submit guard (see interface.js): in-flight forms dim their submit
+   buttons and stop accepting clicks, while requestSubmit() keeps working. */
+.jhd-form-submitting [type="submit"],
+.jhd-form-submitting button:not([type]) {
+    opacity: .65;
+    pointer-events: none;
+}

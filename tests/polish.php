@@ -92,7 +92,9 @@ $entries = jhd_sitemap_entries($db);
 $locs = array_column($entries, 'loc'); $all = implode("\n", $locs);
 expect(count($locs) === count(array_unique($locs)), 'canonical URL deduplication');
 foreach (['public-news','public-article','public-research','public-report','public-announcement','public-program','public-religious','public-qa','public-speech','public-book_note','public-book','public-lesson','collection=public-course','volume=volume-one'] as $slug) expect(str_contains($all, $slug), 'published coverage ' . $slug);
-foreach (['private-post','private-book','private-lesson','empty-course','hidden-course','empty-volume','type=research','/topic/','p=topic'] as $slug) expect(!str_contains($all, $slug), 'no private/empty/redirect surface ' . $slug);
+foreach (['private-post','private-book','private-lesson','empty-course','hidden-course','empty-volume','type=research'] as $slug) expect(!str_contains($all, $slug), 'no private/empty/redirect surface ' . $slug);
+// Public topic hubs are indexable landing pages and belong in the sitemap in both URL modes; an earlier revision wrongly asserted their absence.
+expect(str_contains($all, 'mahdaviat'), 'public topic hub published in sitemap');
 expect(in_array(jhd_sitemap_url(bookUrl(['id'=>2]), $origin), $locs, true), 'slug-less old book ID remains discoverable');
 expect(in_array(jhd_sitemap_url(mediaUrl('video', 1), $origin), $locs, true), 'published video included');
 expect(in_array(jhd_sitemap_url(mediaUrl('audio', 2), $origin), $locs, true), 'published audio included');

@@ -81,13 +81,17 @@ require_once __DIR__ . '/../includes/header.php';
     <?= jhd_render_section_items($books, 'book', (string)($pageCfg['mode'] ?? 'grid'), $pageCfg) ?>
     <?php endif; ?>
 
+    <?php $railNews = getPosts(['types' => ['news', 'announcement'], 'sort' => 'newest', 'limit' => 3]);
+    $railPopular = getPosts(['types' => ['article', 'research'], 'sort' => 'popular', 'min_views' => jhd_popular_min_views(), 'limit' => 3]); ?>
     <?= jhd_discovery_band([
-        'latest'  => getLatestPosts(5),
-        'popular' => getMostViewedPosts(5),
+        'latest'  => $railNews,
+        'popular' => $railPopular,
         'latest_title' => 'تازه‌ترین‌ها',
         'latest_more'  => 'همهٔ اخبار',
         'latest_more_url' => url('news'),
         'popular_title' => 'پربازدیدترین‌ها',
+        'popular_more'  => 'همهٔ مقالات و پژوهش‌ها',
+        'popular_more_url' => url('articles'),
     ]) ?>
     <?php if ($pages > 1): ?>
     <nav class="mt-4" aria-label="صفحه‌بندی کتابخانه">

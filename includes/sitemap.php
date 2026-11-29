@@ -46,7 +46,7 @@ function jhd_sitemap_url(string $relative, string $origin): string {
         throw new RuntimeException('Invalid sitemap URL');
     }
     $path = substr((string)($parts['path'] ?? '/'), strlen(BASE_PATH));
-    if (preg_match('~^/(?:admin|login|register|logout|account|profile|password-change|search|read|php|install|api|config|includes|pages|storage|uploads|tests|bin|assets|topic|topics)(?:[/.]|$)~i', $path)) {
+    if (preg_match('~^/(?:admin|login|register|logout|account|profile|password-change|search|read|php|install|api|config|includes|pages|storage|uploads|tests|bin|assets)(?:[/.]|$)~i', $path)) {
         throw new RuntimeException('Non-indexable sitemap URL');
     }
     parse_str((string)($parts['query'] ?? ''), $query);
@@ -58,7 +58,7 @@ function jhd_sitemap_url(string $relative, string $origin): string {
         'news','articles','reports','books','lessons','media','audios','events','programs',
         'announcements','religious-activities','qa','speeches','about','contact',
         'post','article','research','report','event','announcement','program','religious',
-        'speech','book','lesson','category','audio','video',
+        'speech','book','lesson','category','audio','video','topics','topic',
     ], true)) throw new RuntimeException('Private query route');
     return $loc;
 }
@@ -98,8 +98,28 @@ function jhd_sitemap_entries(PDO $db): array {
             if (!empty($postCounts[$type])) { $add(url($route)); break; }
         }
     }
-    // /research and /topic(s) are legacy redirects. Research detail pages above
-    // remain indexable; /articles?type=research is a noindex filter, not a new URL.
+    // Public topic hubs are indexable pages (index,follow) and the flagship
+    // navigation for the science curriculum; the /topics archive was previously
+    // omitted while the detail pages are full landing pages, so publish both.
+    // Only active topics whose display visibility is "public" are included —
+    // hidden/inactive hubs stay out of the discovery surface.
+    try {
+        $topicRows = $db->query("SELECT id, parent_id, slug, updated_at, created_at FROM topics WHERE is_active = 1 AND COALESCE(slug,'') <> '' ORDER BY id")->fetchAll();
+        $publicTopics = [];
+        foreach ($topicRows as $topicRow) {
+            $display = function_exists('jhd_topic_display') ? jhd_topic_display((int)$topicRow['id']) : [];
+            if (($display['visibility'] ?? 'public') !== 'public') continue;
+            $publicTopics[] = $topicRow;
+        }
+        if ($publicTopics) $add(url('topics'));
+        foreach ($publicTopics as $topicRow) {
+            $add(topicUrl($topicRow), $topicRow);
+        }
+    } catch (Throwable $e) {
+        // A missing topics table or a settings problem must not break the sitemap.
+        error_log('Sitemap topic entries skipped: ' . get_class($e));
+    }
+    // /research detail pages above remain indexable; /articles?type=research is a noindex filter, not a new URL.
 
     foreach (['books' => 'bookUrl', 'lessons' => 'lessonUrl'] as $table => $helper) {
         $rows = $db->query("SELECT id, slug, updated_at, created_at FROM $table WHERE status='published' ORDER BY id");

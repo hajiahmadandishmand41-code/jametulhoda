@@ -189,7 +189,12 @@
 
   var busy = false;
   document.addEventListener('submit', function (event) {
-    if (busy) return;
+    if (busy) {
+      // A second submit fired while optimisation owns this form: swallow it so
+      // the browser never races requestSubmit() with a native duplicate post.
+      event.preventDefault();
+      return;
+    }
     var form = event.target;
     if (!form || form.tagName !== 'FORM') return;
     // The direct/resumable bridge owns this submit. Running image optimisation

@@ -91,14 +91,41 @@ jobs:
           set -o pipefail
           node tests/compact-design.mjs 2>&1 | tee compact-design-report.txt
 
-      - name: Editorial browser regression
-        env:
-          TEST_BASE_URL: http://127.0.0.1:8080
+      - name: Install Playwright browser
         run: |
           npm ci
           npx playwright install --with-deps chromium
-          node tests/editorial-browser.mjs
-          node tests/direct-upload-regression.mjs
+
+      - name: Editorial browser regression (read-only content checks)
+        env:
+          TEST_BASE_URL: http://127.0.0.1:8080
+        run: |
+          set -o pipefail
+          node tests/editorial-browser.mjs 2>&1 | tee editorial-browser-report.txt
+
+      - name: Direct upload browser regression (mock TUS storage)
+        env:
+          TEST_BASE_URL: http://127.0.0.1:8080
+        run: |
+          set -o pipefail
+          node tests/direct-upload-regression.mjs 2>&1 | tee direct-upload-report.txt
+
+      - name: Publish browser regression evidence
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for f in editorial-browser-report.txt direct-upload-report.txt; do
+            if [ -f "$f" ]; then
+              {
+                echo "## Browser regression evidence — $GITHUB_SHA ($f)"
+                echo '```text'
+                tail -n 160 "$f"
+                echo '```'
+              } > browser-summary.md
+              gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" -f body="$(cat browser-summary.md)" || echo "evidence comment failed (non-fatal)"
+            fi
+          done
 
       - name: Check the internal links
         env:
@@ -146,4 +173,6 @@ jobs:
             links-report.txt
             http-report.txt
             compact-design-report.txt
+            editorial-browser-report.txt
+            direct-upload-report.txt
           if-no-files-found: ignore
