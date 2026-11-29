@@ -35,7 +35,11 @@ for(const path of publicPaths){const r=await api.get(path);check('GET '+path,r.s
 const sitemapResponse=await api.get('/sitemap.xml');
 const sitemapXml=await sitemapResponse.text();
 const sitemapLocs=[...sitemapXml.matchAll(/<loc>(.*?)<\/loc>/g)].map(match=>match[1]);
-check('topics directory omitted from sitemap',!sitemapLocs.some(loc=>{try{return new URL(loc).pathname.replace(/\/+$/,'')==='/topics';}catch{return false;}}));
+// Topic hubs are public, indexable landing pages (index,follow) and the main
+// discovery route into the science curriculum, so both the /topics archive
+// and the individual public topic hubs belong in the sitemap. Hidden or
+// inactive hubs must stay out.
+check('topics directory is in sitemap',sitemapLocs.some(loc=>{try{return new URL(loc).pathname.replace(/\/+$/,'')==='/topics';}catch{return false;}}));
 // Query parameters are scalar by contract; malformed bracket arrays must be a
 // clean 400 rather than warnings/TypeErrors in a page controller.
 const malformedQuery=await api.get('/index.php?p=topic&slug%5B%5D=unexpected');
