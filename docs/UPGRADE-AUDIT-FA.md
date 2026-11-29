@@ -117,5 +117,5 @@ Node v22.22.3 — PHP CLI موجود **نیست**. fixture ایزوله از `te
   - `5783828` fix(forms): double-submit guard for POST forms
   - (این گزارش جداگانه commit می‌شود)
 - Preview زنده: http://127.0.0.1:8080 (پروسهٔ `JHD preview site`، `JHD_PRETTY_URLS=true`، fixture SQLite) — راستی‌آزمایی دستی و تست‌ها روی همین انجام شد؛ در مرورگر شما همان لینک preview e2b قابل‌مشاهده است.
-- PR با تمام مستندات این گزارش باز می‌شود (لینک در به‌روزرسانی نهایی این فایل).
+- PR باز شد: https://github.com/hajiahmadandishmand41-code/jametulhoda/pull/51
 - مستقرسازی production: **نیازمند تأیید صریح شما**؛ تا آن زمان هیچ تغییری در `jametulhoda.vercel.app` اعمال نشده است.
