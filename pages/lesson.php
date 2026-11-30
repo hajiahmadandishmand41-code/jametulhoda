@@ -73,6 +73,13 @@ $breadcrumbs[]=['name'=>$lesson['title'],'url'=>canonicalUrl(lessonUrl($lesson))
 $breadcrumbsJsonLd=breadcrumbsJsonLd($breadcrumbs);
 
 require_once __DIR__.'/../includes/header.php';
+$interactionHtml = jhd_render_interactions([
+        'type'  => 'lesson',
+        'id'    => (int)$lesson['id'],
+        'url'   => lessonUrl($lesson),
+        'title' => (string)$lesson['title'],
+        'views' => (int)($lesson['view_count'] ?? 0),
+      ]);
 ?>
 
 <div class="breadcrumb-bar">
@@ -116,6 +123,8 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
       <figure class="jhd-article-figure"><img src="<?= imgUrl($lesson['featured_image']) ?>" alt="<?= sanitize($lesson['title']) ?>" loading="lazy" decoding="async"></figure>
       <?php endif; ?>
 
+      <?php if ($lesson['featured_image']): ?><?= $interactionHtml ?><?php endif; ?>
+
       <?php if ($lesson['summary']): ?>
       <p class="jhd-article-lead"><?= sanitize($lesson['summary']) ?></p>
       <?php endif; ?>
@@ -127,6 +136,8 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
       </section>
       <?php endif; ?>
 
+      <?php if (!$lesson['featured_image'] && $videoUrl): ?><?= $interactionHtml ?><?php endif; ?>
+
       <?php if ($audioUrl): ?>
       <section class="jhd-player jhd-player--audio">
         <div class="jhd-player-head">
@@ -137,6 +148,8 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
         <audio controls preload="none"><source src="<?= htmlspecialchars($audioUrl, ENT_QUOTES) ?>" type="audio/mpeg">مرورگر شما از پخش صوت پشتیبانی نمی‌کند.</audio>
       </section>
       <?php endif; ?>
+
+      <?php if (!$lesson['featured_image'] && !$videoUrl): ?><?= $interactionHtml ?><?php endif; ?>
 
       <?php if ($pdfUrl): ?>
       <section class="jhd-reader-callout mt-4">
@@ -213,14 +226,7 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
       </nav>
       <?php endif; ?>
 
-      <?= jhd_render_interactions([
-        'type'  => 'lesson',
-        'id'    => (int)$lesson['id'],
-        'url'   => lessonUrl($lesson),
-        'title' => (string)$lesson['title'],
-        'views' => (int)($lesson['view_count'] ?? 0),
-      ]) ?>
-
+      <?php if ($interactionHtml === ''): ?>
       <section class="jhd-share">
         <span><i class="bi bi-share ms-1"></i> اشتراک‌گذاری:</span>
         <?php $lessonUrl = canonicalUrl(lessonUrl($lesson)); ?>
@@ -228,6 +234,7 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
         <a class="jhd-icon-btn" href="https://wa.me/?text=<?= urlencode($lesson['title'] . ' - ' . $lessonUrl) ?>" target="_blank" rel="noopener" aria-label="اشتراک در واتساپ"><i class="bi bi-whatsapp"></i></a>
         <button type="button" class="jhd-icon-btn" data-copy-link="<?= htmlspecialchars($lessonUrl, ENT_QUOTES) ?>" aria-label="کپی لینک"><i class="bi bi-link-45deg"></i></button>
       </section>
+      <?php endif; ?>
 
       <?php if ($relatedLessons): ?>
       <section class="jhd-related-section" aria-labelledby="lesson-related-title">

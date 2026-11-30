@@ -113,6 +113,13 @@ $bookDownloadWordUrl = $bookDetailUrl . (str_contains($bookDetailUrl, '?') ? '&'
     <?php endif; ?>
   </div>
 
+  <?php $interactionHtml = jhd_render_interactions([
+    'type'  => 'book',
+    'id'    => (int)$book['id'],
+    'url'   => $bookCanonical,
+    'title' => (string)$book['title'],
+  ]); echo $interactionHtml; ?>
+
   <?php if (!empty($book['author']) || !empty($book['translator']) || !empty($book['publisher']) || !empty($book['publish_year']) || !empty($book['pages'])): ?>
   <section class="jhd-book-metadata" aria-label="مشخصات کتاب">
     <h2 class="jhd-book-metadata__title">مشخصات کتاب</h2>
@@ -173,12 +180,6 @@ $bookDownloadWordUrl = $bookDetailUrl . (str_contains($bookDetailUrl, '?') ? '&'
   </section>
   <?php endif; ?>
 
-  <?= jhd_render_interactions([
-    'type'  => 'book',
-    'id'    => (int)$book['id'],
-    'url'   => $bookCanonical,
-    'title' => (string)$book['title'],
-  ]) ?>
 
   <nav class="jhd-book-navigation" aria-label="پیوندهای کتاب">
     <a href="<?= sanitize(siteUrl('books')) ?>" class="btn btn-outline-secondary"><i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>بازگشت به کتابخانه</a>
@@ -186,7 +187,7 @@ $bookDownloadWordUrl = $bookDetailUrl . (str_contains($bookDetailUrl, '?') ? '&'
 </div>
 </div>
 
-<?= jhd_share_row($bookCanonical, (string)$book['title']) ?>
+<?php if ($interactionHtml === ''): ?><?= jhd_share_row($bookCanonical, (string)$book['title']) ?><?php endif; ?>
 
 <?php if ($related): ?>
 <section class="jhd-book-related jhd-book-section" aria-labelledby="book-related-title" data-display-mode="<?= sanitize((string)($bookPageCfg['mode'] ?? 'grid')) ?>">

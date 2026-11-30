@@ -134,6 +134,25 @@ $quickActionGroups = [
 ];
 ?>
 
+<?php if (jhd_can('settings')):
+    require_once __DIR__ . '/../includes/interactions.php';
+    $upgradeInteractionReady = jhd_interactions_ready();
+    $upgradeInteractionSettings = jhd_interaction_settings();
+?>
+<section class="card mb-4" aria-labelledby="upgrade-status-title">
+    <div class="card-body">
+        <h2 class="h5" id="upgrade-status-title">وضعیت ارتقای بصری نسخهٔ ۳</h2>
+        <ul class="mb-0 ps-0" style="list-style:none">
+            <li class="mb-2"><span class="badge bg-warning text-dark">نیازمند تأیید</span> بررسی ظاهری و عملکردی Preview پیش از انتشار.</li>
+            <li><span class="badge <?= !$upgradeInteractionReady ? 'bg-danger' : ((!$upgradeInteractionSettings['likes'] || !$upgradeInteractionSettings['comments']) ? 'bg-warning text-dark' : 'bg-success') ?>"><?= !$upgradeInteractionReady ? 'مسدود' : ((!$upgradeInteractionSettings['likes'] || !$upgradeInteractionSettings['comments']) ? 'نیازمند تنظیمات' : 'انجام‌شده') ?></span>
+                <?= !$upgradeInteractionReady ? 'جدول‌های تعامل قابل بررسی نیستند؛ وضعیت پایگاه داده را بررسی کنید.' : ((!$upgradeInteractionSettings['likes'] || !$upgradeInteractionSettings['comments']) ? 'لایک یا نظرات در تنظیمات غیرفعال است.' : 'جدول‌ها و تنظیمات لایک و نظر موجود و فعال‌اند؛ عملکرد عملی نیازمند آزمون است.') ?>
+                <a href="<?= sanitize(url('admin/settings')) ?>">تنظیمات</a>
+            </li>
+        </ul>
+    </div>
+</section>
+<?php endif; ?>
+
 <div class="admin-summary-card mb-4">
     <div class="admin-summary-main">
         <div class="admin-summary-avatar" aria-hidden="true"><?= sanitize(mb_substr($admin['name'] ?: $admin['user'], 0, 1)) ?></div>
