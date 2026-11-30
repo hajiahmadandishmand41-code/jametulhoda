@@ -79,6 +79,11 @@ $_SERVER['HTTP_USER_AGENT']='Mozilla/5.0'; $_SERVER['REQUEST_METHOD']='HEAD'; re
 verify((int)$db->query('SELECT view_count FROM posts WHERE id='.$id)->fetchColumn()===$count+11, 'bot and HEAD requests are ignored');
 $_SERVER['REQUEST_METHOD']='GET'; recordContentView($draftId);
 verify((int)$db->query('SELECT view_count FROM posts WHERE id='.$draftId)->fetchColumn()===200, 'draft counter unchanged');
+$lessonViewId = (int)$db->query("SELECT id FROM lessons WHERE status='published' LIMIT 1")->fetchColumn();
+$lessonViewsBefore = (int)$db->query('SELECT view_count FROM lessons WHERE id='.$lessonViewId)->fetchColumn();
+recordContentView($lessonViewId, 'lesson');
+recordContentView($lessonViewId, 'lesson');
+verify((int)$db->query('SELECT view_count FROM lessons WHERE id='.$lessonViewId)->fetchColumn()===$lessonViewsBefore+2, 'each eligible lesson view increments the lesson counter');
 $db->exec("UPDATE posts SET published_at='2026-01-01' WHERE post_type='news'");
 $news = $db->query("SELECT id FROM posts WHERE post_type='news' ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
 $adjacent = getAdjacentPosts((int)$news[1]);
