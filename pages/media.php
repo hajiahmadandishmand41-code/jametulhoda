@@ -151,6 +151,13 @@ require_once __DIR__ . '/../includes/header.php';
 <a href="<?= $parentUrl ?>" class="fw-bold small"><?= sanitize($parent['title']) ?></a>
 </div>
 </div>
+
+<?= jhd_render_interactions([
+  'type'  => 'media',
+  'id'    => (int)$media['id'],
+  'url'   => mediaUrl($kind, (int)$media['id']),
+  'title' => (string)$mediaTitle,
+]) ?>
 </article>
 </div>
 <div class="col-lg-4">

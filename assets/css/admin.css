@@ -444,3 +444,106 @@ html[data-theme="dark"] {
 .admin-content .admin-profile-layout .jhd-profile-summary>li>strong{max-width:100%;overflow-wrap:anywhere;text-align:end}
 @media(max-width:991.98px){.admin-content .admin-profile-layout>.col-lg-7,.admin-content .admin-profile-layout>.col-lg-5{width:100%}}
 @media(max-width:767.98px){.admin-content .admin-profile-layout .admin-card-body{padding:.85rem}.admin-content .admin-profile-layout .admin-form .row{--bs-gutter-x:.75rem;--bs-gutter-y:.75rem}.admin-content .admin-profile-layout .admin-form button[type="submit"]{width:100%}}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   مدیریت نظرات کاربران — فشرده، خوانا و هم‌زبان با بقیهٔ پنل
+   ═══════════════════════════════════════════════════════════════════════════ */
+.admin-comment-stats .admin-stat-icon {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--jhd-green-soft);
+  color: var(--jhd-green);
+  font-size: 1rem;
+}
+.admin-comment-stats .admin-stat-icon--gold { background: var(--jhd-gold-soft); color: var(--jhd-gold-text); }
+.admin-comment-stats .admin-stat-icon--muted { background: var(--jhd-soft); color: var(--jhd-muted); }
+.admin-stat-label { display: block; font-size: .7rem; color: var(--jhd-muted); line-height: 1.5; }
+.admin-stat-value { display: block; font-size: 1.12rem; font-weight: 800; color: var(--jhd-ink); line-height: 1.35; }
+
+.admin-comments-filter .form-label { margin-bottom: .2rem; }
+.admin-comment-list { display: grid; gap: .85rem; }
+.admin-comment {
+  border: 1px solid var(--jhd-border);
+  border-radius: 12px;
+  background: var(--jhd-surface);
+  padding: .8rem .85rem;
+}
+.admin-comment__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .5rem .9rem;
+  margin-bottom: .5rem;
+}
+.admin-comment__author { display: flex; gap: .55rem; align-items: flex-start; min-width: 0; }
+.admin-comment__avatar {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--jhd-green-soft);
+  color: var(--jhd-green);
+  font-weight: 750;
+  font-size: .85rem;
+}
+.admin-comment__author strong { font-size: .86rem; }
+.admin-comment__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .2rem .7rem;
+  margin-top: .15rem;
+  color: var(--jhd-muted);
+  font-size: .7rem;
+}
+.admin-comment__meta i { color: var(--jhd-gold); }
+.admin-comment__ref { text-align: end; font-size: .72rem; }
+.admin-comment__ref a { color: var(--jhd-green); font-weight: 650; }
+.admin-comment__counts { display: flex; gap: .6rem; justify-content: flex-end; color: var(--jhd-muted); margin-top: .2rem; font-size: .7rem; }
+.admin-comment__body {
+  font-size: .84rem;
+  line-height: 1.9;
+  color: var(--jhd-ink);
+  overflow-wrap: anywhere;
+  padding: .45rem .6rem;
+  background: var(--jhd-paper);
+  border-radius: 9px;
+}
+.admin-comment__parent {
+  margin-top: .4rem;
+  padding: .3rem .55rem;
+  border-inline-start: 2px solid var(--jhd-border-strong);
+  color: var(--jhd-muted);
+  font-size: .72rem;
+}
+.admin-comment__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-top: .6rem;
+  padding-top: .55rem;
+  border-top: 1px solid var(--jhd-border);
+}
+.admin-comment__actions form { margin: 0; }
+@media (max-width: 575.98px) {
+  .admin-comment { padding: .65rem; }
+  .admin-comment__ref { text-align: start; }
+  .admin-comment__counts { justify-content: flex-start; }
+}
+
+/* شمار لایک/نظر در فهرست مطالب */
+.admin-engage-counts {
+    margin-top: .2rem;
+    font-size: .68rem;
+    line-height: 1.2;
+    color: var(--bs-secondary-color, #6c757d);
+    display: flex;
+    align-items: center;
+    gap: .15rem;
+}
+.admin-engage-counts i { opacity: .8; }

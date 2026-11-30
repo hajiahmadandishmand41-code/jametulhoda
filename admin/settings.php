@@ -58,6 +58,16 @@ $homepageHeroId = $homepageCfg['hero_post_id'];
 $railsCfg = jhd_content_rails_settings();
 $internalPagesCfg = jhd_internal_pages_config();
 $internalPagesDefs = jhd_internal_pages_defaults();
+// تعامل اجتماعی: همان جدول settings، بدون جدول تازه. مقدارهای پیش‌فرض امن‌اند
+// (نظرات فعال، اما پیش از انتشار نیازمند تأیید مدیر).
+$interactionCfg = jhd_interaction_settings();
+$interactionCfgValues = [
+    'likes_enabled'             => $interactionCfg['likes'] ? '1' : '0',
+    'comments_enabled'          => $interactionCfg['comments'] ? '1' : '0',
+    'comments_require_approval' => $interactionCfg['require_approval'] ? '1' : '0',
+    'comments_allow_replies'    => $interactionCfg['replies'] ? '1' : '0',
+    'comments_per_page'         => (string)$interactionCfg['per_page'],
+];
 $homepageCategories = $db->query('SELECT id, name FROM categories ORDER BY name')->fetchAll();
 $homepageTopics = getTopics();
 
@@ -216,6 +226,26 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         }
         $internalPagesConfigValue = json_encode($internalPagesCfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
+        /*
+         * پنل تعامل اجتماعی: با نشانگر پنهان از درخواست ناقص جدا می‌شود، تا
+         * فرم دیگری که این فیلدها را نمی‌فرستد، نظرات را بی‌صدا خاموش نکند.
+         */
+        $interactionsPosted = !empty($_POST['interactions_present']);
+        if ($interactionsPosted) {
+            foreach (['likes_enabled', 'comments_enabled', 'comments_require_approval', 'comments_allow_replies'] as $boolKey) {
+                if (isset($_POST[$boolKey]) && !is_string($_POST[$boolKey])) {
+                    http_response_code(400); exit('Invalid interaction setting');
+                }
+                $interactionCfgValues[$boolKey] = !empty($_POST[$boolKey]) ? '1' : '0';
+            }
+            $perPageRaw = $_POST['comments_per_page'] ?? '5';
+            if (!is_string($perPageRaw) || !ctype_digit($perPageRaw)) {
+                $error = 'تعداد نظرات در هر صفحه باید یک عدد صحیح باشد.';
+            } else {
+                $interactionCfgValues['comments_per_page'] = (string)max(3, min(20, (int)$perPageRaw));
+            }
+        }
+
         $homepageCfg = jhd_normalize_home_config($homepageCfg);
         if ($homepagePanelPosted && $homepageCfg['hero_mode'] === 'manual' && !jhd_home_feature($homepageCfg)) {
             $error = 'مطلب شاخص معتبر نیست؛ یک محتوای منتشرشده انتخاب کنید.';
@@ -254,6 +284,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 upsertSetting($db, 'content_rails_config', $railsConfigValue);
                 if ($internalPagesPosted) {
                     upsertSetting($db, 'internal_pages_config', $internalPagesConfigValue);
+                }
+                if ($interactionsPosted) {
+                    foreach ($interactionCfgValues as $interactionKey => $interactionValue) {
+                        upsertSetting($db, $interactionKey, (string)$interactionValue);
+                    }
                 }
                 if ($newLogo !== '') upsertSetting($db, 'site_logo', $newLogo);
                 $db->commit();
@@ -310,6 +345,37 @@ $sets = array_merge($sets, $formValues);
                         <textarea id="setting-about-long" name="about_long" class="form-control" rows="12" maxlength="12000" aria-describedby="about-long-help"><?= sanitize($sets['about_long'] ?? '') ?></textarea>
                         <div class="form-text" id="about-long-help">برای متن کامل معرفی مدرسه، سابقه، اهداف، فعالیت‌های آموزشی، پژوهشی، فرهنگی و اطلاعات تکمیلی استفاده کنید. متن شما در صفحهٔ «درباره ما» نمایش داده می‌شود.</div>
                     </div>
+                </div>
+            </section>
+
+            <section class="admin-card mb-4" aria-labelledby="admin-interactions-heading">
+                <div class="admin-card-header" id="admin-interactions-heading">تعامل اجتماعی: لایک و نظرات</div>
+                <div class="admin-card-body">
+                    <input type="hidden" name="interactions_present" value="1">
+                    <p class="text-muted small">این تنظیمات روی همهٔ مطالب، کتاب‌ها، درس‌ها و رسانه‌ها اعمال می‌شود. هر نوشتن (لایک/نظر) فقط با حساب کاربریِ واردشده و توکن امنیتی انجام می‌گیرد.</p>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" role="switch" id="likes-enabled" name="likes_enabled" value="1"<?= ($interactionCfgValues['likes_enabled'] ?? '1') === '1' ? ' checked' : '' ?>>
+                        <label class="form-check-label" for="likes-enabled">دکمهٔ «پسندیدن» فعال باشد</label>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" role="switch" id="comments-enabled" name="comments_enabled" value="1"<?= ($interactionCfgValues['comments_enabled'] ?? '1') === '1' ? ' checked' : '' ?>>
+                        <label class="form-check-label" for="comments-enabled">بخش نظرات فعال باشد</label>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" role="switch" id="comments-approval" name="comments_require_approval" value="1"<?= ($interactionCfgValues['comments_require_approval'] ?? '1') === '1' ? ' checked' : '' ?>>
+                        <label class="form-check-label" for="comments-approval">نظرات پیش از انتشار نیاز به تأیید مدیر داشته باشند</label>
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="comments-replies" name="comments_allow_replies" value="1"<?= ($interactionCfgValues['comments_allow_replies'] ?? '1') === '1' ? ' checked' : '' ?>>
+                        <label class="form-check-label" for="comments-replies">امکان پاسخ به نظرات</label>
+                    </div>
+                    <label for="comments-per-page" class="form-label">تعداد نظرات در هر بار بارگذاری</label>
+                    <select id="comments-per-page" name="comments_per_page" class="form-select" style="max-width:180px">
+                        <?php foreach ([3, 5, 8, 10, 15, 20] as $pageSize): ?>
+                        <option value="<?= $pageSize ?>"<?= (string)$pageSize === (string)($interactionCfgValues['comments_per_page'] ?? '5') ? ' selected' : '' ?>><?= jhd_count_label($pageSize) ?> نظر</option>
+                        <?php endforeach; ?>
+                    </select>
+                    <p class="text-muted small mt-3 mb-0">برای مدیریت نظرات به بخش <a href="<?= sanitize(url('admin/comments')) ?>">نظرات کاربران</a> بروید.</p>
                 </div>
             </section>
 

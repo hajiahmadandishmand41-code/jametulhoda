@@ -213,6 +213,14 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
       </nav>
       <?php endif; ?>
 
+      <?= jhd_render_interactions([
+        'type'  => 'lesson',
+        'id'    => (int)$lesson['id'],
+        'url'   => lessonUrl($lesson),
+        'title' => (string)$lesson['title'],
+        'views' => (int)($lesson['view_count'] ?? 0),
+      ]) ?>
+
       <section class="jhd-share">
         <span><i class="bi bi-share ms-1"></i> اشتراک‌گذاری:</span>
         <?php $lessonUrl = canonicalUrl(lessonUrl($lesson)); ?>
@@ -271,7 +279,5 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
   </div>
  </div>
 </div>
-
-<?= jhd_share_row(lessonUrl($lesson), (string)$lesson['title']) ?>
 
 <?php require_once __DIR__.'/../includes/footer.php'; ?>

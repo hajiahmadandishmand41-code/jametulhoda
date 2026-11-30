@@ -161,3 +161,18 @@ post.php ↔ topic.php ↔ book.php ↔ lesson.php  (بادج‌ها کلیک‌
 - ساده‌سازی منوی همبرگر: حذف لینک تکراری پژوهش (بایگانی) — اکنون «مقالات و پژوهش‌ها» تنها یک ورودی است
 - تأیید مجدد zero-trace و سئو پس از polish؛ پوش‌های نهایی `2c11140`
 
+
+
+---
+
+## به‌روزرسانی ۱۴۰۵ — لایک و نظرات کاربران
+
+گزارش کامل این مرحله (فایل‌های جدید/تغییرکرده، مدل داده، API، امنیت، تنظیمات پنل،
+تایپوگرافی و نتیجهٔ آزمون‌ها) در
+[docs/interactions-report-fa.md](docs/interactions-report-fa.md) است.
+
+- هستهٔ مشترک: `includes/interactions.php`
+- API وب: `/api/interactions/likes.php` و `/api/interactions/comments.php`
+- مدیریت: `/admin/comments` + کارت تنظیمات در `/admin/settings`
+- جدول افزایشی: `content_comments` (بدون حذف/تغییر دادهٔ موجود)
+- آزمون: `node tests/interactions.mjs` (۱۷۳ بررسی)

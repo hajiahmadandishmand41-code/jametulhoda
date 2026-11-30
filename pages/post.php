@@ -337,6 +337,13 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
     <?php endif; ?>
 
+    <?= jhd_render_interactions([
+        'type'  => 'post',
+        'id'    => (int)$post['id'],
+        'url'   => $postCanonicalUrl,
+        'title' => (string)$post['title'],
+        'views' => (int)($post['view_count'] ?? 0),
+    ]) ?>
     <?= jhd_share_row($postCanonicalUrl, (string)$post['title']) ?>
     <?php if (!empty($postPageCfg['show_related']) && $related): ?>
     <?php $relSlice = array_slice($related, 0, (int)($postPageCfg['related_limit'] ?? 4)); ?>

@@ -473,3 +473,32 @@ CREATE TABLE IF NOT EXISTS content_view_receipts (
     PRIMARY KEY (post_id, visitor_hash, view_day)
 );
 ALTER TABLE content_view_receipts ENABLE ROW LEVEL SECURITY;
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- نظرات کاربران (additive؛ هیچ جدول/دادهٔ موجودی حذف یا بازتعریف نمی‌شود)
+-- ═══════════════════════════════════════════════════════════════════════════
+-- هر نظر به یک کاربر واقعی (users) و یک محتوای موجود (ref_type/ref_id) وابسته
+-- است. متن نظر فقط به‌صورت متن ساده ذخیره می‌شود؛ هیچ HTMLی پذیرفته نمی‌شود.
+-- وضعیت: pending (در انتظار تأیید) / approved (منتشرشده) / rejected (ردشده).
+-- پاسخ‌ها یک سطح دارند و با parent_id به نظر والد وصل می‌شوند.
+CREATE TABLE IF NOT EXISTS content_comments (
+  id           BIGSERIAL PRIMARY KEY,
+  ref_type     VARCHAR(20) NOT NULL,
+  ref_id       INTEGER NOT NULL,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  parent_id    BIGINT NULL REFERENCES content_comments(id) ON DELETE CASCADE,
+  body         TEXT NOT NULL,
+  status       VARCHAR(20) NOT NULL DEFAULT 'pending',
+  is_pinned    SMALLINT NOT NULL DEFAULT 0,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  moderated_by INTEGER NULL REFERENCES users(id) ON DELETE SET NULL,
+  moderated_at TIMESTAMPTZ NULL,
+  CONSTRAINT content_comments_status_check CHECK (status IN ('pending','approved','rejected'))
+);
+CREATE INDEX IF NOT EXISTS content_comments_ref ON content_comments(ref_type, ref_id, status, created_at);
+CREATE INDEX IF NOT EXISTS content_comments_parent ON content_comments(parent_id);
+CREATE INDEX IF NOT EXISTS content_comments_user ON content_comments(user_id, created_at);
+-- RLS: دسترسی از طریق PostgREST/کلید عمومی مسدود است؛ برنامه با نقش سرور
+-- (owner) به جدول دسترسی دارد، همان الگوی content_view_receipts.
+ALTER TABLE content_comments ENABLE ROW LEVEL SECURITY;

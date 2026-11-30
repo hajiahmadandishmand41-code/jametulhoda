@@ -50,6 +50,16 @@ $stmt = $db->prepare(
 $stmt->execute(array_merge($params, [$limit, $offset]));
 $posts = $stmt->fetchAll();
 
+// شمار لایک/نظر برای همان صفحه از فهرست (چند کوئری دسته‌ای، نه N+1).
+require_once __DIR__ . '/../../includes/interactions.php';
+$engagementCounts = [];
+if ($posts && jhd_interactions_ready()) {
+    $engagementCounts = jhd_interaction_counts_batch(array_map(
+        static fn(array $row): array => ['post', (int)$row['id']],
+        $posts
+    ));
+}
+
 $pages   = (int)ceil($total / $limit);
 $urlBase  = '?type=' . urlencode($type) . '&status=' . urlencode($status) . '&q=' . urlencode($search)
     . '&topic=' . $topic . '&media=' . urlencode($media) . '&page=';
@@ -191,6 +201,11 @@ $topics   = getTopicFlatTree();   // فهرست تختِ درختی برای ف�
                             <?php if ((int)($p['media_count'] ?? 0) > 0): ?>
                             <i class="bi bi-camera-video ms-1" title="ویدیو/صوت"></i> <?= (int)$p['media_count'] ?>
                             <?php endif; ?>
+                            <?php $engCount = $engagementCounts['post:' . (int)$p['id']] ?? ['likes' => 0, 'comments' => 0]; ?>
+                            <div class="admin-engage-counts" title="لایک‌ها و نظرات تأییدشده">
+                                <i class="bi bi-hand-thumbs-up"></i> <?= jhd_count_label((int)$engCount['likes']) ?>
+                                <i class="bi bi-chat-dots ms-1"></i> <?= jhd_count_label((int)$engCount['comments']) ?>
+                            </div>
                         </td>
                         <td>
                             <span class="badge <?= $p['status']==='published'?'bg-success':'bg-secondary' ?>">

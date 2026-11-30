@@ -189,6 +189,14 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <?php endif; ?>
 
+                <?= jhd_render_interactions([
+                  'type'  => 'post',
+                  'id'    => (int)$post['id'],
+                  'url'   => speechUrl($post),
+                  'title' => (string)$post['title'],
+                  'views' => (int)($post['view_count'] ?? 0),
+                ]) ?>
+
                 <!-- Prev / Next Navigation between speeches -->
                 <div class="post-nav mt-5 d-flex justify-content-between gap-2 flex-wrap">
                     <?php if ($prevRow): ?>
