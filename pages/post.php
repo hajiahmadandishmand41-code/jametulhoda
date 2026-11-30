@@ -181,6 +181,13 @@ $postPageCfg = jhd_internal_page_config('post');
 $postMediaPref = jhd_get_featured_media_pref('post', (int)$post['id']);
 $resolvedPostMedia = jhd_resolve_featured_media($post, 'post');
 require_once __DIR__ . '/../includes/header.php';
+$interactionHtml = jhd_render_interactions([
+        'type'  => 'post',
+        'id'    => (int)$post['id'],
+        'url'   => $postCanonicalUrl,
+        'title' => (string)$post['title'],
+        'views' => (int)($post['view_count'] ?? 0),
+    ]);
 ?>
 <div class="breadcrumb-bar"><div class="container"><nav aria-label="breadcrumb"><ol class="breadcrumb mb-0">
 <?php foreach ($breadcrumbs as $i => $bc): $isLast = ($i === count($breadcrumbs) - 1); ?>
@@ -226,6 +233,8 @@ require_once __DIR__ . '/../includes/header.php';
         <?php endif; ?>
     <?php endif; ?>
 
+    <?php if (!$videoFirst && $renderImageBlock): ?><?= $interactionHtml ?><?php endif; ?>
+
     <?php if ($postVideos): ?>
     <?php $firstVideoUrl = url($postVideos[0]['file_path']); $videoPoster = !empty($postVideos[0]['thumbnail']) ? imgUrl($postVideos[0]['thumbnail']) : ''; ?>
     <section class="jhd-player" id="videoSection" aria-label="ویدیوهای مطلب">
@@ -246,6 +255,8 @@ require_once __DIR__ . '/../includes/header.php';
         <?php endif; ?>
     </section>
     <?php endif; ?>
+
+    <?php if ($postVideos && ($videoFirst || !$renderImageBlock)): ?><?= $interactionHtml ?><?php endif; ?>
 
     <?php if ($videoFirst && $renderImageBlock): ?>
         <?php if (count($featuredImagePaths) > 1): ?>
@@ -278,6 +289,8 @@ require_once __DIR__ . '/../includes/header.php';
         <?php if (count($postAudios) > 1): ?><div class="playlist mt-2" id="audioPlaylist"><?php foreach($postAudios as $ai=>$a): ?><button type="button" class="playlist-item <?= $ai===0?'active':'' ?>" data-src="<?= url($a['file_path']) ?>" data-index="<?= $ai ?>"><span class="pl-num"><?= $ai+1 ?></span><span class="pl-title"><?= sanitize($a['title'] ?: ('صوت '.($ai+1))) ?></span><i class="bi bi-play-circle-fill pl-icon"></i></button><?php endforeach; ?></div><?php endif; ?>
     </section>
     <?php endif; ?>
+
+    <?php if (!$renderImageBlock && !$postVideos): ?><?= $interactionHtml ?><?php endif; ?>
 
     <?php
     $articleOutline = [];
@@ -337,14 +350,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
     <?php endif; ?>
 
-    <?= jhd_render_interactions([
-        'type'  => 'post',
-        'id'    => (int)$post['id'],
-        'url'   => $postCanonicalUrl,
-        'title' => (string)$post['title'],
-        'views' => (int)($post['view_count'] ?? 0),
-    ]) ?>
-    <?= jhd_share_row($postCanonicalUrl, (string)$post['title']) ?>
+    <?php if ($interactionHtml === ''): ?><?= jhd_share_row($postCanonicalUrl, (string)$post['title']) ?><?php endif; ?>
     <?php if (!empty($postPageCfg['show_related']) && $related): ?>
     <?php $relSlice = array_slice($related, 0, (int)($postPageCfg['related_limit'] ?? 4)); ?>
     <section class="mt-4" aria-labelledby="related-heading" data-display-mode="<?= sanitize((string)($postPageCfg['mode'] ?? 'rows')) ?>"><h2 class="h4" id="related-heading">مطالب مرتبط</h2>

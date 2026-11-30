@@ -41,6 +41,7 @@
     var moreBtn = root.querySelector('[data-load-more]');
     var summary = root.querySelector('[data-engage-summary]');
     var shareBtn = root.querySelector('[data-share-button]');
+    var shareStatus = root.querySelector('[data-share-status]');
     var page = 1;
     var loadingMore = false;
 
@@ -226,6 +227,13 @@
       refreshSubmitState();
     }
 
+    // The cancel control is inside the form, not inside the comment list.
+    if (replyChip) {
+      replyChip.addEventListener('click', function (event) {
+        if (event.target.closest('[data-cancel-reply]')) clearReply();
+      });
+    }
+
     if (form) {
       form.addEventListener('submit', async function (event) {
         event.preventDefault();
@@ -302,9 +310,6 @@
           if (input) { input.focus(); }
           return;
         }
-
-        var cancel = event.target.closest('[data-cancel-reply]');
-        if (cancel) { clearReply(); return; }
 
         var del = event.target.closest('[data-delete-comment]');
         if (del) { deleteComment(del.getAttribute('data-delete-comment'), del); }
@@ -387,13 +392,13 @@
           }
           if (navigator.clipboard && navigator.clipboard.writeText) {
             await navigator.clipboard.writeText(shareUrl);
-            setStatus('نشانی مطلب کپی شد.', 'ok');
+            if (shareStatus) { shareStatus.textContent = 'نشانی مطلب کپی شد.'; shareStatus.hidden = false; }
             return;
           }
           throw new Error('clipboard');
         } catch (error) {
           if (error && error.name === 'AbortError') return;
-          setStatus('کپی نشانی ممکن نشد؛ آن را از نوار نشانی مرورگر بردارید.', 'error');
+          if (shareStatus) { shareStatus.textContent = 'کپی نشانی ممکن نشد؛ آن را از نوار نشانی مرورگر بردارید.'; shareStatus.hidden = false; }
         }
       });
     }

@@ -60,6 +60,13 @@ $speechCrumbs = [
 ];
 $breadcrumbsJsonLd = breadcrumbsJsonLd($speechCrumbs);
 require_once __DIR__ . '/../includes/header.php';
+$interactionHtml = jhd_render_interactions([
+                  'type'  => 'post',
+                  'id'    => (int)$post['id'],
+                  'url'   => speechUrl($post),
+                  'title' => (string)$post['title'],
+                  'views' => (int)($post['view_count'] ?? 0),
+                ]);
 ?>
 <div class="breadcrumb-bar"><div class="container"><nav><ol class="breadcrumb mb-0">
     <li class="breadcrumb-item"><a href="<?= siteUrl() ?>">صفحه اصلی</a></li>
@@ -87,6 +94,8 @@ require_once __DIR__ . '/../includes/header.php';
                     <img src="<?= imgUrl($post['featured_image']) ?>" alt="<?= sanitize($post['title']) ?>" class="single-post-img" loading="lazy" decoding="async">
                 </div>
                 <?php endif; ?>
+
+                <?php if ($post['featured_image']): ?><?= $interactionHtml ?><?php endif; ?>
 
                 <?php if (!empty($videoList)): ?>
                 <div class="media-player-wrap my-4">
@@ -117,6 +126,8 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <?php endif; ?>
 
+                <?php if (!$post['featured_image'] && !empty($videoList)): ?><?= $interactionHtml ?><?php endif; ?>
+
                 <?php if (!empty($audioList)): ?>
                 <div class="media-player-wrap my-4 p-4 bg-soft rounded-xl">
                     <div class="d-flex justify-content-between align-items-center mb-2">
@@ -145,6 +156,8 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php endif; ?>
                 </div>
                 <?php endif; ?>
+
+                <?php if (!$post['featured_image'] && empty($videoList)): ?><?= $interactionHtml ?><?php endif; ?>
 
                 <?php if ($post['summary']): ?>
                 <div class="single-post-summary"><p><?= sanitize($post['summary']) ?></p></div>
@@ -189,13 +202,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <?php endif; ?>
 
-                <?= jhd_render_interactions([
-                  'type'  => 'post',
-                  'id'    => (int)$post['id'],
-                  'url'   => speechUrl($post),
-                  'title' => (string)$post['title'],
-                  'views' => (int)($post['view_count'] ?? 0),
-                ]) ?>
+
 
                 <!-- Prev / Next Navigation between speeches -->
                 <div class="post-nav mt-5 d-flex justify-content-between gap-2 flex-wrap">
@@ -233,6 +240,6 @@ require_once __DIR__ . '/../includes/header.php';
 </div></div>
 
 <script src="<?= asset('js/media-player.js') ?>"></script>
-<?= jhd_share_row(speechUrl($post), (string)$post['title']) ?>
+<?php if ($interactionHtml === ''): ?><?= jhd_share_row(speechUrl($post), (string)$post['title']) ?><?php endif; ?>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

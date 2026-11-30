@@ -761,7 +761,7 @@ function jhd_render_interactions(array $opts): string
         'data-require-approval' => $settings['require_approval'] ? '1' : '0',
         'data-comments-enabled' => $settings['comments'] ? '1' : '0',
         'data-likes-enabled' => $settings['likes'] ? '1' : '0',
-        'data-share-url' => $shareUrl,
+        'data-share-url' => jhd_absolute_url($shareUrl),
         'data-share-title' => $title,
     ];
     $attrHtml = '';
@@ -796,11 +796,19 @@ function jhd_render_interactions(array $opts): string
             . '<span class="jhd-reaction__count" data-comment-count>' . jhd_count_label($commentCount) . '</span>'
             . '</button>';
     }
-    $html .= '<button type="button" class="jhd-reaction jhd-reaction--share" data-share-button title="کپی نشانی این مطلب">'
+    $html .= '<button type="button" class="jhd-reaction jhd-reaction--share" data-share-button aria-label="اشتراک‌گذاری" title="اشتراک‌گذاری یا کپی نشانی">'
         . '<span class="jhd-reaction__icon" aria-hidden="true"><i class="bi bi-share"></i></span>'
         . '<span class="jhd-reaction__label">اشتراک‌گذاری</span>'
         . '</button>';
     $html .= '</div>';
+    $html .= '<p class="jhd-share-status" role="status" aria-live="polite" data-share-status hidden></p>';
+
+    // Preserve direct Telegram/WhatsApp links without a second visible share bar.
+    // If interaction is unavailable, detail pages keep their standalone fallback.
+    if (function_exists('jhd_share_row')) {
+        $html .= '<details class="jhd-engage-share"><summary>روش‌های دیگر اشتراک‌گذاری</summary>'
+            . jhd_share_row($shareUrl, $title) . '</details>';
+    }
 
     // ── خلاصهٔ اجتماعی ──
     $summary = [];

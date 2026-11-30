@@ -144,6 +144,13 @@ require_once __DIR__ . '/../includes/header.php';
 <div class="jhd-dl-strip mb-0"><i class="bi bi-download" aria-hidden="true"></i><span>این فایل برای دریافت مستقیم نیز در دسترس است.</span><a class="btn-read-more" href="<?= htmlspecialchars($fileUrl, ENT_QUOTES) ?>" download>دانلود فایل <i class="bi bi-arrow-left"></i></a><a class="btn-read-more" href="<?= $parentUrl ?>"><?= $media['ref_type'] === 'post' ? 'مطلب کامل' : 'درس کامل' ?> <i class="bi bi-arrow-left"></i></a></div>
 </div>
 
+<?php $interactionHtml = jhd_render_interactions([
+  'type'  => 'media',
+  'id'    => (int)$media['id'],
+  'url'   => mediaUrl($kind, (int)$media['id']),
+  'title' => (string)$mediaTitle,
+]); echo $interactionHtml; ?>
+
 <div class="jhd-side-card mt-3">
 <h3><i class="bi bi-link-45deg" aria-hidden="true"></i><?= $media['ref_type'] === 'post' ? 'مطلب مرتبط' : 'درس مرتبط' ?></h3>
 <div class="d-flex gap-2 align-items-center">
@@ -152,12 +159,7 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 </div>
 
-<?= jhd_render_interactions([
-  'type'  => 'media',
-  'id'    => (int)$media['id'],
-  'url'   => mediaUrl($kind, (int)$media['id']),
-  'title' => (string)$mediaTitle,
-]) ?>
+
 </article>
 </div>
 <div class="col-lg-4">
@@ -172,6 +174,6 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 </div>
 </div></div></div>
-<?= jhd_share_row(mediaUrl($kind, (int)$media['id']), (string)$mediaTitle) ?>
+<?php if ($interactionHtml === ''): ?><?= jhd_share_row(mediaUrl($kind, (int)$media['id']), (string)$mediaTitle) ?><?php endif; ?>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

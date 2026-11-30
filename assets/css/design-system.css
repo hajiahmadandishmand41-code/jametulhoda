@@ -5547,3 +5547,75 @@ html[data-theme="dark"] {
   .jhd-reaction__icon { transform: none !important; }
   .jhd-spinner { animation-duration: 2s; }
 }
+
+/* ۳۵. ارتقای بصری نسخهٔ ۳ — افزایشی بر هستهٔ کارت و تعامل */
+:root, html[data-theme="light"] {
+  --jhd-rose: #92566a;
+  --jhd-rose-soft: #f7edf0;
+  --jhd-violet: #695780;
+  --jhd-violet-soft: #f1eef5;
+}
+html[data-theme="dark"] {
+  --jhd-rose: #e2a9b8;
+  --jhd-rose-soft: #38252d;
+  --jhd-violet: #cfb7e3;
+  --jhd-violet-soft: #302739;
+}
+.jhd-card {
+  border-radius: 16px;
+  box-shadow: 0 3px 12px rgba(14, 53, 39, .06);
+  min-width: 0;
+}
+.jhd-card-title { overflow-wrap: anywhere; }
+.jhd-card-badge { font-size: max(.75rem, 11px); }
+.jhd-card--research .jhd-card-badge,
+.jhd-card--topic .jhd-card-badge { background: var(--jhd-violet-soft); color: var(--jhd-violet); }
+.jhd-reaction--comment .jhd-reaction__icon { background: var(--jhd-violet-soft); color: var(--jhd-violet); }
+.jhd-comment__action:hover { color: var(--jhd-rose); }
+.jhd-engage { margin: 1rem 0 1.25rem; }
+.jhd-reaction { min-height: 44px; }
+.jhd-comment__time, .jhd-comment__badge, .jhd-comment__action,
+.jhd-comment-form__hint, .jhd-comments__note { font-size: max(.75rem, 11px); }
+.jhd-comment__action { min-height: 32px; }
+.jhd-comment-form__field, .jhd-comments, .jhd-comment__main { min-width: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .jhd-card:hover, .jhd-homepage .jhd-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(14, 53, 39, .10);
+  }
+  .jhd-card:hover .jhd-card-media img { transform: scale(1.015); }
+}
+@media (hover: none), (pointer: coarse) {
+  .jhd-card:hover, .jhd-homepage .jhd-card:hover { transform: none; box-shadow: 0 3px 12px rgba(14, 53, 39, .06); }
+  .jhd-card:hover .jhd-card-media img { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jhd-card, .jhd-card-media img { transition: none !important; }
+  .jhd-card:hover, .jhd-homepage .jhd-card:hover, .jhd-card:hover .jhd-card-media img { transform: none; }
+}
+/* پیوندهای مستقیم شبکه‌ها در یک بخش اختیاری، بدون نوار اشتراک تکراری. */
+.jhd-engage-share { padding: 0 .85rem; color: var(--jhd-muted); font-size: .8rem; }
+.jhd-engage-share summary { cursor: pointer; min-height: 36px; padding-block: .45rem; }
+.jhd-engage-share summary:focus-visible { outline: 2px solid var(--jhd-green); outline-offset: 2px; }
+.jhd-engage-share .jhd-share { margin: 0 0 .6rem; }
+
+/* هویت شاخص و خوانایی کارت‌های فشرده در صفحهٔ نخست و بایگانی */
+.jhd-homepage .jhd-card { border-radius: 16px; box-shadow: 0 3px 12px rgba(14, 53, 39, .06); }
+.jhd-card--featured, .jhd-homepage .jhd-card--featured { border-color: var(--jhd-border-strong); box-shadow: var(--jhd-shadow-2); }
+.jhd-homepage .jhd-card-title, .jhd-homepage .jhd-card:not(.jhd-card--featured) .jhd-card-title,
+.jhd-post-archive .jhd-card--row .jhd-card-title { font-size: 1.075rem; line-height: 1.6; }
+.jhd-reaction__count, .jhd-comments__count { font-size: max(.75rem, 11px); }
+.jhd-share-status { margin: 0; padding: .35rem .85rem; color: var(--jhd-ink); font-size: .8rem; line-height: 1.6; }
+.jhd-share-status[hidden] { display: none; }
+/* خلاصهٔ خالی نقطه و فاصلهٔ بی‌دلیل ایجاد نکند؛ شمارها بعد از پاسخ API ظاهر می‌شوند. */
+.jhd-engage-summary__dot { display: none; }
+.jhd-engage-summary:not(:has(> span:not([hidden]):not(.jhd-engage-summary__dot))) { display: none; }
+@media (min-width: 992px) {
+  /* ستون جلد باریک است: نام در aria-label محفوظ است، اما دکمه به خط دوم نمی‌رود. */
+  .jhd-book-sidebar .jhd-reaction { padding-inline: .45rem; }
+  .jhd-book-sidebar .jhd-reaction--share .jhd-reaction__label { display: none; }
+}
+/* Bootstrap's disabled-primary fallback is blue unless explicitly overridden. */
+.jhd-comment-form__submit { min-height: 44px; }
+.jhd-comment-form__submit.btn-primary:disabled { background: var(--jhd-green); border-color: var(--jhd-green); color: #fff; }
+html[data-theme="dark"] .jhd-comment-form__submit.btn-primary:disabled { color: #0d241b; }

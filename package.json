@@ -15,7 +15,9 @@
     "test:editorial-browser": "node tests/editorial-browser.mjs",
     "test:media-display": "node tests/admin-media-display.mjs",
     "test:upload-ownership": "php tests/upload-ownership.php",
-    "test:phase2": "node tests/phase2-acceptance.mjs"
+    "test:phase2": "node tests/phase2-acceptance.mjs",
+    "test:v3-placement": "node tests/v3-placement.mjs",
+    "test:v3-browser": "node tests/v3-browser.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
