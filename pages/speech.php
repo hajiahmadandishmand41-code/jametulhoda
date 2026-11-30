@@ -174,6 +174,7 @@ $interactionHtml = jhd_render_interactions([
                 <div class="single-post-content jhd-prose">
                     <?= safeRichText($post['content']) ?: '<p class="text-muted">متنی وارد نشده است.</p>' ?>
                 </div>
+                <?= $interactionHtml ?>
 
                 <!-- ─── دانلود فایل‌های رسانه‌ای ───────────────────────────────── -->
                 <?php
@@ -225,7 +226,6 @@ $interactionHtml = jhd_render_interactions([
                     </a>
                     <?php endif; ?>
                 </div>
-                <?= $interactionHtml ?>
             </article>
         </div>
 
