@@ -171,6 +171,17 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
       <?php elseif (!$audioUrl && !$videoUrl): ?>
       <p class="text-muted mt-4">متن این درس هنوز ثبت نشده است.</p>
       <?php endif; ?>
+      <?= $interactionHtml ?>
+      <?php if ($interactionHtml === ''): ?>
+      <section class="jhd-share">
+        <span><i class="bi bi-share ms-1"></i> اشتراک‌گذاری:</span>
+        <?php $lessonUrl = canonicalUrl(lessonUrl($lesson)); ?>
+        <a class="jhd-icon-btn" href="https://t.me/share/url?url=<?= urlencode($lessonUrl) ?>&text=<?= urlencode($lesson['title']) ?>" target="_blank" rel="noopener" aria-label="اشتراک در تلگرام"><i class="bi bi-telegram"></i></a>
+        <a class="jhd-icon-btn" href="https://wa.me/?text=<?= urlencode($lesson['title'] . ' - ' . $lessonUrl) ?>" target="_blank" rel="noopener" aria-label="اشتراک در واتساپ"><i class="bi bi-whatsapp"></i></a>
+        <button type="button" class="jhd-icon-btn" data-copy-link="<?= htmlspecialchars($lessonUrl, ENT_QUOTES) ?>" aria-label="کپی لینک"><i class="bi bi-link-45deg"></i></button>
+      </section>
+      <?php endif; ?>
+
 
       <?php if ($lessonExtraAudio || $lessonExtraVideo): ?>
       <section class="jhd-attachments" aria-label="رسانه‌های تکمیلی درس">
@@ -225,17 +236,7 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
       </nav>
       <?php endif; ?>
 
-      <?php if ($interactionHtml === ''): ?>
-      <section class="jhd-share">
-        <span><i class="bi bi-share ms-1"></i> اشتراک‌گذاری:</span>
-        <?php $lessonUrl = canonicalUrl(lessonUrl($lesson)); ?>
-        <a class="jhd-icon-btn" href="https://t.me/share/url?url=<?= urlencode($lessonUrl) ?>&text=<?= urlencode($lesson['title']) ?>" target="_blank" rel="noopener" aria-label="اشتراک در تلگرام"><i class="bi bi-telegram"></i></a>
-        <a class="jhd-icon-btn" href="https://wa.me/?text=<?= urlencode($lesson['title'] . ' - ' . $lessonUrl) ?>" target="_blank" rel="noopener" aria-label="اشتراک در واتساپ"><i class="bi bi-whatsapp"></i></a>
-        <button type="button" class="jhd-icon-btn" data-copy-link="<?= htmlspecialchars($lessonUrl, ENT_QUOTES) ?>" aria-label="کپی لینک"><i class="bi bi-link-45deg"></i></button>
-      </section>
-      <?php endif; ?>
-
-      <?php if ($relatedLessons): ?>
+            <?php if ($relatedLessons): ?>
       <section class="jhd-related-section" aria-labelledby="lesson-related-title">
         <div class="jhd-related-head">
           <div>
@@ -251,7 +252,6 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
         </div>
       </section>
       <?php endif; ?>
-      <?= $interactionHtml ?>
     </article>
    </div>
 

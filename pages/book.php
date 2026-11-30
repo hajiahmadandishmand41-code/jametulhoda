@@ -180,6 +180,7 @@ $bookDownloadWordUrl = $bookDetailUrl . (str_contains($bookDetailUrl, '?') ? '&'
   </section>
   <?php endif; ?>
 
+  <?= $interactionHtml !== '' ? $interactionHtml : jhd_share_row($bookCanonical, (string)$book['title']) ?>
 
   <nav class="jhd-book-navigation" aria-label="پیوندهای کتاب">
     <a href="<?= sanitize(siteUrl('books')) ?>" class="btn btn-outline-secondary"><i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>بازگشت به کتابخانه</a>
@@ -201,7 +202,6 @@ $bookDownloadWordUrl = $bookDetailUrl . (str_contains($bookDetailUrl, '?') ? '&'
 </section>
 <?php endif; ?>
 
-<?= $interactionHtml !== '' ? $interactionHtml : jhd_share_row($bookCanonical, (string)$book['title']) ?>
 </article>
 
 <?php require __DIR__.'/../includes/footer.php'; ?>

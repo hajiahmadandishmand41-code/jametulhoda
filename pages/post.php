@@ -323,6 +323,7 @@ $interactionHtml = jhd_render_interactions([
     </nav>
     <?php endif; ?>
     <div class="jhd-prose" itemprop="articleBody"><?= $articleBodyHtml ?: '<p class="text-muted">محتوایی ثبت نشده است.</p>' ?></div>
+    <?= $interactionHtml !== '' ? $interactionHtml : jhd_share_row($postCanonicalUrl, (string)$post['title']) ?>
 
     <?php if (!empty($post['sources'])): ?>
     <section class="jhd-side-card mt-4">
@@ -379,7 +380,6 @@ $interactionHtml = jhd_render_interactions([
      * پربازدید از /admin/settings کنترل می‌شود؛ دادهٔ خالی = بخش رندرنشده.
      */
     echo jhd_post_end_rails($post);
-    echo $interactionHtml !== '' ? $interactionHtml : jhd_share_row($postCanonicalUrl, (string)$post['title']);
     ?>
 </article>
 </div>

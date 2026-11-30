@@ -174,6 +174,7 @@ $interactionHtml = jhd_render_interactions([
                 <div class="single-post-content jhd-prose">
                     <?= safeRichText($post['content']) ?: '<p class="text-muted">متنی وارد نشده است.</p>' ?>
                 </div>
+                <?= $interactionHtml !== '' ? $interactionHtml : jhd_share_row(speechUrl($post), (string)$post['title']) ?>
 
                 <!-- ─── دانلود فایل‌های رسانه‌ای ───────────────────────────────── -->
                 <?php
@@ -225,7 +226,6 @@ $interactionHtml = jhd_render_interactions([
                     </a>
                     <?php endif; ?>
                 </div>
-                <?= $interactionHtml ?>
             </article>
         </div>
 
@@ -249,6 +249,5 @@ $interactionHtml = jhd_render_interactions([
 </div></div>
 
 <script src="<?= asset('js/media-player.js') ?>"></script>
-<?php if ($interactionHtml === ''): ?><?= jhd_share_row(speechUrl($post), (string)$post['title']) ?><?php endif; ?>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

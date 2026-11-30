@@ -150,6 +150,7 @@ require_once __DIR__ . '/../includes/header.php';
   'url'   => mediaUrl($kind, (int)$media['id']),
   'title' => (string)$mediaTitle,
 ]); ?>
+<?= $interactionHtml !== '' ? $interactionHtml : jhd_share_row(mediaUrl($kind, (int)$media['id']), (string)$mediaTitle) ?>
 
 <div class="jhd-side-card mt-3">
 <h3><i class="bi bi-link-45deg" aria-hidden="true"></i><?= $media['ref_type'] === 'post' ? 'مطلب مرتبط' : 'درس مرتبط' ?></h3>
@@ -158,8 +159,6 @@ require_once __DIR__ . '/../includes/header.php';
 <a href="<?= $parentUrl ?>" class="fw-bold small"><?= sanitize($parent['title']) ?></a>
 </div>
 </div>
-
-<?= $interactionHtml ?>
 
 </article>
 </div>
@@ -175,6 +174,5 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 </div>
 </div></div></div>
-<?php if ($interactionHtml === ''): ?><?= jhd_share_row(mediaUrl($kind, (int)$media['id']), (string)$mediaTitle) ?><?php endif; ?>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
