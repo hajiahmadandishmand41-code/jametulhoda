@@ -30,6 +30,14 @@ if(!$lesson){
 // One lesson = one URL: /lessons/<slug>, the same path the sitemap and every
 // lesson card publish.
 jhd_redirect_to_canonical(lessonUrl($lesson), jhd_route_path('lesson', ['slug' => (string)$lesson['slug']]));
+recordContentView((int)$lesson['id'], 'lesson');
+try {
+    $viewStmt = getDB()->prepare('SELECT view_count FROM lessons WHERE id = ?');
+    $viewStmt->execute([(int)$lesson['id']]);
+    $lesson['view_count'] = (int)$viewStmt->fetchColumn();
+} catch (Throwable $e) {
+    error_log('lesson view count read failed: ' . get_class($e));
+}
 
 $pageTitle=$lesson['title'];
 $canonicalOverride=lessonUrl($lesson);
@@ -78,6 +86,7 @@ $interactionHtml = jhd_render_interactions([
         'id'    => (int)$lesson['id'],
         'url'   => lessonUrl($lesson),
         'title' => (string)$lesson['title'],
+        'views' => (int)($lesson['view_count'] ?? 0),
       ]);
 ?>
 
