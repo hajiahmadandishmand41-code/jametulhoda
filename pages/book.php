@@ -118,7 +118,7 @@ $bookDownloadWordUrl = $bookDetailUrl . (str_contains($bookDetailUrl, '?') ? '&'
     'id'    => (int)$book['id'],
     'url'   => $bookCanonical,
     'title' => (string)$book['title'],
-  ]); echo $interactionHtml; ?>
+  ]); ?>
 
   <?php if (!empty($book['author']) || !empty($book['translator']) || !empty($book['publisher']) || !empty($book['publish_year']) || !empty($book['pages'])): ?>
   <section class="jhd-book-metadata" aria-label="مشخصات کتاب">
@@ -187,7 +187,6 @@ $bookDownloadWordUrl = $bookDetailUrl . (str_contains($bookDetailUrl, '?') ? '&'
 </div>
 </div>
 
-<?php if ($interactionHtml === ''): ?><?= jhd_share_row($bookCanonical, (string)$book['title']) ?><?php endif; ?>
 
 <?php if ($related): ?>
 <section class="jhd-book-related jhd-book-section" aria-labelledby="book-related-title" data-display-mode="<?= sanitize((string)($bookPageCfg['mode'] ?? 'grid')) ?>">
@@ -201,6 +200,8 @@ $bookDownloadWordUrl = $bookDetailUrl . (str_contains($bookDetailUrl, '?') ? '&'
   <?php endif; ?>
 </section>
 <?php endif; ?>
+
+<?= $interactionHtml !== '' ? $interactionHtml : jhd_share_row($bookCanonical, (string)$book['title']) ?>
 </article>
 
 <?php require __DIR__.'/../includes/footer.php'; ?>
