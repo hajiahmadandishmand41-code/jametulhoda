@@ -742,6 +742,7 @@ function jhd_render_interactions(array $opts): string
     $returnTo = $sharePath !== '' ? $sharePath . ($shareQuery !== '' ? '?' . $shareQuery : '') : current_path();
     $check = jhd_safe_redirect_target($returnTo, '/');
     $loginTarget = url('login', ['redirect' => $check]);
+    $registerTarget = url('register', ['redirect' => $check]);
     $isStaff = $viewer !== null && jhd_role_is_staff(currentUserRole());
     $commentsOpen = $hasComments || $viewer !== null;
 
@@ -756,6 +757,7 @@ function jhd_render_interactions(array $opts): string
         'data-csrf' => $csrf,
         'data-logged-in' => $viewer !== null ? '1' : '0',
         'data-login-url' => $loginTarget,
+        'data-register-url' => $registerTarget,
         'data-per-page' => (string)$perPage,
         'data-allow-replies' => $settings['replies'] ? '1' : '0',
         'data-require-approval' => $settings['require_approval'] ? '1' : '0',
@@ -782,7 +784,7 @@ function jhd_render_interactions(array $opts): string
                 . $countHtml
                 . '</button>';
         } else {
-            $html .= '<a class="jhd-reaction jhd-reaction--like" href="' . sanitize($loginTarget) . '" title="برای پسندیدن وارد حساب کاربری شوید">'
+            $html .= '<a class="jhd-reaction jhd-reaction--like" href="' . sanitize($registerTarget) . '" title="برای پسندیدن ثبت‌نام کنید یا وارد حساب شوید">'
                 . '<span class="jhd-reaction__icon" aria-hidden="true"><i class="bi bi-hand-thumbs-up"></i></span>'
                 . '<span class="jhd-reaction__label">پسندیدن</span>'
                 . $countHtml

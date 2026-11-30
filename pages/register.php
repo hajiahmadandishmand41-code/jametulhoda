@@ -8,8 +8,13 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/member-auth.php';
 startSecureSession();
 
+$returnTargetInput = (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')
+    ? ($_POST['redirect'] ?? null)
+    : ($_GET['redirect'] ?? null);
+$returnTarget = jhd_safe_redirect_target($returnTargetInput, accountUrl());
+
 if (isMemberLoggedIn()) {
-    redirect(accountUrl());
+    redirect($returnTarget);
 }
 
 $error = '';
@@ -26,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $result = registerMember($memberInput);
         if (!empty($result['ok'])) {
-            redirect(accountUrl());
+            redirect($returnTarget);
         }
         $error = $result['error'] ?? 'ثبت‌نام انجام نشد.';
     }
@@ -50,6 +55,7 @@ require_once __DIR__ . '/../includes/header.php';
             <?php if ($error): ?><div class="alert alert-danger" role="alert" aria-live="polite"><i class="bi bi-exclamation-triangle ms-2"></i><?= sanitize($error) ?></div><?php endif; ?>
             <form method="post" action="<?= registerUrl() ?>" autocomplete="on" class="jhd-auth-form">
                 <?= csrfField() ?>
+                <input type="hidden" name="redirect" value="<?= sanitize($returnTarget) ?>">
                 <div class="row g-3">
                     <div class="col-md-6">
                         <label for="full_name">نام و نام خانوادگی</label>
@@ -89,7 +95,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <button type="submit" class="jhd-button jhd-button-block mt-3">ایجاد حساب</button>
             </form>
             <div class="jhd-auth-links">
-                <a href="<?= loginUrl() ?>">حساب دارید؟ وارد شوید</a>
+                <a href="<?= url('login', ['redirect' => $returnTarget]) ?>">حساب دارید؟ وارد شوید</a>
                 <a href="<?= url('about') ?>">درباره جامعه‌الهدی</a>
             </div>
         </div>
