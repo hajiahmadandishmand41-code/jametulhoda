@@ -78,7 +78,6 @@ $interactionHtml = jhd_render_interactions([
         'id'    => (int)$lesson['id'],
         'url'   => lessonUrl($lesson),
         'title' => (string)$lesson['title'],
-        'views' => (int)($lesson['view_count'] ?? 0),
       ]);
 ?>
 
@@ -123,7 +122,7 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
       <figure class="jhd-article-figure"><img src="<?= imgUrl($lesson['featured_image']) ?>" alt="<?= sanitize($lesson['title']) ?>" loading="lazy" decoding="async"></figure>
       <?php endif; ?>
 
-      <?php if ($lesson['featured_image']): ?><?= $interactionHtml ?><?php endif; ?>
+      
 
       <?php if ($lesson['summary']): ?>
       <p class="jhd-article-lead"><?= sanitize($lesson['summary']) ?></p>
@@ -136,7 +135,7 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
       </section>
       <?php endif; ?>
 
-      <?php if (!$lesson['featured_image'] && $videoUrl): ?><?= $interactionHtml ?><?php endif; ?>
+      
 
       <?php if ($audioUrl): ?>
       <section class="jhd-player jhd-player--audio">
@@ -149,7 +148,7 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
       </section>
       <?php endif; ?>
 
-      <?php if (!$lesson['featured_image'] && !$videoUrl): ?><?= $interactionHtml ?><?php endif; ?>
+      
 
       <?php if ($pdfUrl): ?>
       <section class="jhd-reader-callout mt-4">
@@ -252,6 +251,7 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
         </div>
       </section>
       <?php endif; ?>
+      <?= $interactionHtml ?>
     </article>
    </div>
 
