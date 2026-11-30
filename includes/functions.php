@@ -1219,35 +1219,35 @@ function getPosts(array $opts = []): array {
  * otherwise dominate the ranking.
  */
 /**
- * Record every eligible public page view for a published post or speech.
- *
- * Each real page GET increments the counter, including refreshes and repeat
- * visits from the same browser. Staff previews, bots and speculative preloads
- * are excluded. The single UPDATE is atomic under concurrent requests.
- */
-/**
  * Record every eligible public page view for a published post, speech or lesson.
  *
- * Each real page GET increments the counter, including refreshes and repeat
- * visits from the same browser. Staff previews, bots and speculative preloads
+ * Each real page GET increments the counter, including refreshes, repeat visits,
+ * and visits by signed-in members or staff. Only bots and speculative preloads
  * are excluded. The single UPDATE is atomic under concurrent requests.
  */
 function recordContentView(int $contentId, string $contentType = 'post'): void {
     if ($contentId < 1 || !in_array($contentType, ['post', 'lesson'], true)) return;
     if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'GET') return;
-    if (function_exists('isLoggedIn') && isLoggedIn()) return;
 
     $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
     if ($ua === '' || preg_match('/bot|crawler|spider|preview|headless|prerender/i', $ua)) return;
     if (!empty($_SERVER['HTTP_PURPOSE']) || !empty($_SERVER['HTTP_SEC_PURPOSE'])) return;
 
-    $db = jhd_db();
-    if ($db === null) return;
+    // Use the live connection directly. jhd_db() also gates on every unrelated
+    // core table; a missing optional table must not suppress a valid view write.
+    $db = tryGetDB();
+    if ($db === null) {
+        error_log('view counter unavailable: database connection unavailable');
+        return;
+    }
 
     $table = $contentType === 'lesson' ? 'lessons' : 'posts';
     try {
         $stmt = $db->prepare("UPDATE {$table} SET view_count = COALESCE(view_count, 0) + 1 WHERE id = ? AND status = 'published'");
         $stmt->execute([$contentId]);
+        if ($stmt->rowCount() !== 1) {
+            error_log('view counter did not update a published content row: ' . $contentType . ':' . $contentId);
+        }
     } catch (Throwable $e) {
         error_log('view counter unavailable: ' . get_class($e));
     }
