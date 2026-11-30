@@ -818,7 +818,7 @@ function jhd_render_interactions(array $opts): string
     if ($settings['comments']) {
         $summary[] = '<span data-summary-comments' . ($commentCount > 0 ? '' : ' hidden') . '>' . jhd_count_label($commentCount) . ' نظر</span>';
     }
-    if ($views > 0) $summary[] = '<span><i class="bi bi-eye" aria-hidden="true"></i> ' . jhd_count_label($views) . ' بازدید</span>';
+    if (array_key_exists('views', $opts)) $summary[] = '<span><i class="bi bi-eye" aria-hidden="true"></i> ' . jhd_count_label($views) . ' بازدید</span>';
     $separator = '<span class="jhd-engage-summary__dot" aria-hidden="true">·</span>';
     $html .= '<div class="jhd-engage-summary" aria-live="polite" data-engage-summary>' . implode($separator, $summary) . '</div>';
 

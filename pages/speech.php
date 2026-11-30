@@ -49,6 +49,14 @@ $pageDesc = !empty($post['summary']) ? excerpt($post['summary'], 160) : excerpt(
 // One speech = one URL: /speech/<slug>. Anything else (/post/<slug>,
 // /speeches/<slug>, ?p=…) forwards here.
 jhd_redirect_to_canonical(speechUrl($post), jhd_route_path('speech', ['slug' => (string)$post['slug']]));
+recordContentView((int)$post['id']);
+try {
+    $viewCountStmt = $db->prepare('SELECT view_count FROM posts WHERE id = ?');
+    $viewCountStmt->execute([(int)$post['id']]);
+    $post['view_count'] = (int)$viewCountStmt->fetchColumn();
+} catch (Throwable $e) {
+    error_log('speech view count read failed: ' . get_class($e));
+}
 $canonicalOverride = speechUrl($post);
 
 // Breadcrumb trail: صفحه اصلی › سخنرانی‌ها › این سخنرانی. The visible trail and
@@ -95,7 +103,7 @@ $interactionHtml = jhd_render_interactions([
                 </div>
                 <?php endif; ?>
 
-                <?php if ($post['featured_image']): ?><?= $interactionHtml ?><?php endif; ?>
+                
 
                 <?php if (!empty($videoList)): ?>
                 <div class="media-player-wrap my-4">
@@ -126,7 +134,7 @@ $interactionHtml = jhd_render_interactions([
                 </div>
                 <?php endif; ?>
 
-                <?php if (!$post['featured_image'] && !empty($videoList)): ?><?= $interactionHtml ?><?php endif; ?>
+                
 
                 <?php if (!empty($audioList)): ?>
                 <div class="media-player-wrap my-4 p-4 bg-soft rounded-xl">
@@ -157,7 +165,7 @@ $interactionHtml = jhd_render_interactions([
                 </div>
                 <?php endif; ?>
 
-                <?php if (!$post['featured_image'] && empty($videoList)): ?><?= $interactionHtml ?><?php endif; ?>
+                
 
                 <?php if ($post['summary']): ?>
                 <div class="single-post-summary"><p><?= sanitize($post['summary']) ?></p></div>
@@ -217,6 +225,7 @@ $interactionHtml = jhd_render_interactions([
                     </a>
                     <?php endif; ?>
                 </div>
+                <?= $interactionHtml ?>
             </article>
         </div>
 
