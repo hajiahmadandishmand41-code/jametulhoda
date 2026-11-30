@@ -87,6 +87,7 @@ verify((int)$db->query('SELECT view_count FROM lessons WHERE id='.$lessonViewId)
 $adminFixture = $db->query('SELECT * FROM users WHERE id=1')->fetch();
 verify(is_array($adminFixture), 'staff view test fixture exists');
 jhd_establish_session($adminFixture, false);
+jhd_session_user(true);
 verify(isLoggedIn(), 'staff session is active for view counter regression');
 $staffViewsBefore = (int)$db->query('SELECT view_count FROM posts WHERE id='.$id)->fetchColumn();
 recordContentView($id);
