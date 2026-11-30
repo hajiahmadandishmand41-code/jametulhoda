@@ -1218,40 +1218,29 @@ function getPosts(array $opts = []): array {
  * Editors and administrators are not counted — their own previews would
  * otherwise dominate the ranking.
  */
+/**
+ * Record every eligible public page view for a published post or speech.
+ *
+ * Each real page GET increments the counter, including refreshes and repeat
+ * visits from the same browser. Staff previews, bots and speculative preloads
+ * are excluded. The single UPDATE is atomic under concurrent requests.
+ */
 function recordContentView(int $postId): void {
-    if ($postId < 1 || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') return;
+    if ($postId < 1 || strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'GET') return;
     if (function_exists('isLoggedIn') && isLoggedIn()) return;
+
     $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
-    if ($ua === '' || preg_match('/bot|crawler|spider|preview|headless/i', $ua)) return;
+    if ($ua === '' || preg_match('/bot|crawler|spider|preview|headless|prerender/i', $ua)) return;
     if (!empty($_SERVER['HTTP_PURPOSE']) || !empty($_SERVER['HTTP_SEC_PURPOSE'])) return;
+
     $db = jhd_db();
     if ($db === null) return;
-    $secret = env_value('VIEW_HASH_KEY', '');
-    if ($secret === '' && APP_ENV === 'production') return; // fail closed, never invent counts
-    if ($secret === '') $secret = 'local-test-only';
-    // Trust only the connection address. Forwarded headers must be normalized by
-    // the trusted platform, not supplied by a visitor. No raw IP is stored.
-    $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
-    // Vercel overwrites this platform header; never trust generic X-Forwarded-For.
-    if (env_value('VERCEL', '') !== '') {
-        $ip = trim(explode(',', (string)($_SERVER['HTTP_X_VERCEL_FORWARDED_FOR'] ?? $ip))[0]);
-    }
-    if (!filter_var($ip, FILTER_VALIDATE_IP)) return;
-    $day = gmdate('Y-m-d');
-    $key = hash_hmac('sha256', $day . '|' . $ip, $secret);
+
     try {
-        $db->beginTransaction();
-        $sql = "INSERT INTO content_view_receipts (post_id, visitor_hash, view_day) VALUES (?, ?, ?) ON CONFLICT DO NOTHING";
-        if (databaseDriver() === 'mysql') $sql = "INSERT IGNORE INTO content_view_receipts (post_id, visitor_hash, view_day) VALUES (?, ?, ?)";
-        $receipt = $db->prepare($sql);
-        $receipt->execute([$postId, $key, $day]);
-        if ($receipt->rowCount() === 1) {
-            $db->prepare("UPDATE posts SET view_count = view_count + 1 WHERE id = ? AND status = 'published'")->execute([$postId]);
-        }
-        $db->commit();
+        $stmt = $db->prepare("UPDATE posts SET view_count = COALESCE(view_count, 0) + 1 WHERE id = ? AND status = 'published'");
+        $stmt->execute([$postId]);
     } catch (Throwable $e) {
-        if ($db->inTransaction()) $db->rollBack();
-        error_log('view counter unavailable: ' . $e->getMessage());
+        error_log('view counter unavailable: ' . get_class($e));
     }
 }
 
