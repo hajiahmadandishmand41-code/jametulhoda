@@ -149,7 +149,7 @@ require_once __DIR__ . '/../includes/header.php';
   'id'    => (int)$media['id'],
   'url'   => mediaUrl($kind, (int)$media['id']),
   'title' => (string)$mediaTitle,
-]); echo $interactionHtml; ?>
+]); ?>
 
 <div class="jhd-side-card mt-3">
 <h3><i class="bi bi-link-45deg" aria-hidden="true"></i><?= $media['ref_type'] === 'post' ? 'مطلب مرتبط' : 'درس مرتبط' ?></h3>
@@ -159,6 +159,7 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 </div>
 
+<?= $interactionHtml ?>
 
 </article>
 </div>
