@@ -1225,8 +1225,16 @@ function getPosts(array $opts = []): array {
  * visits from the same browser. Staff previews, bots and speculative preloads
  * are excluded. The single UPDATE is atomic under concurrent requests.
  */
-function recordContentView(int $postId): void {
-    if ($postId < 1 || strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'GET') return;
+/**
+ * Record every eligible public page view for a published post, speech or lesson.
+ *
+ * Each real page GET increments the counter, including refreshes and repeat
+ * visits from the same browser. Staff previews, bots and speculative preloads
+ * are excluded. The single UPDATE is atomic under concurrent requests.
+ */
+function recordContentView(int $contentId, string $contentType = 'post'): void {
+    if ($contentId < 1 || !in_array($contentType, ['post', 'lesson'], true)) return;
+    if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'GET') return;
     if (function_exists('isLoggedIn') && isLoggedIn()) return;
 
     $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
@@ -1236,9 +1244,10 @@ function recordContentView(int $postId): void {
     $db = jhd_db();
     if ($db === null) return;
 
+    $table = $contentType === 'lesson' ? 'lessons' : 'posts';
     try {
-        $stmt = $db->prepare("UPDATE posts SET view_count = COALESCE(view_count, 0) + 1 WHERE id = ? AND status = 'published'");
-        $stmt->execute([$postId]);
+        $stmt = $db->prepare("UPDATE {$table} SET view_count = COALESCE(view_count, 0) + 1 WHERE id = ? AND status = 'published'");
+        $stmt->execute([$contentId]);
     } catch (Throwable $e) {
         error_log('view counter unavailable: ' . get_class($e));
     }
