@@ -171,6 +171,7 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
       <?php elseif (!$audioUrl && !$videoUrl): ?>
       <p class="text-muted mt-4">متن این درس هنوز ثبت نشده است.</p>
       <?php endif; ?>
+      <?= $interactionHtml ?>
 
       <?php if ($lessonExtraAudio || $lessonExtraVideo): ?>
       <section class="jhd-attachments" aria-label="رسانه‌های تکمیلی درس">
@@ -251,7 +252,6 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
         </div>
       </section>
       <?php endif; ?>
-      <?= $interactionHtml ?>
     </article>
    </div>
 
