@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/functions.php';
 require_once __DIR__ . '/../../includes/auth.php';
+require_once __DIR__ . '/../../includes/interactions.php';
 // نگهبان پنل: ورود لازم است و نقش باید از نوع کارکنان باشد.
 requireLogin();
 header('Cache-Control: no-store');
@@ -38,6 +39,7 @@ if ((int)($adminAccount['must_change_password'] ?? 0) === 1
 $sectionCapabilities = [
     'settings'    => 'settings',
     'messages'    => 'messages',
+    'comments'    => 'messages',
     'media'       => 'media',
     'users'       => 'users',
     'members'     => 'users',
@@ -58,6 +60,10 @@ $isSuperAdmin = jhd_can('users');
 $isAdminRole  = jhd_can('settings');
 $adminUnreadMessages = 0;
 try { $adminUnreadMessages = (int)getDB()->query("SELECT COUNT(*) FROM contact_messages WHERE is_read=0")->fetchColumn(); } catch (Throwable) { $adminUnreadMessages = 0; }
+// نظرات در انتظار تأیید: برای نشان‌دادن عدد روی منو؛ نبود جدول (نصب قدیمی)
+// نباید پنل را بشکند.
+$adminPendingComments = 0;
+try { $adminPendingComments = (int)getDB()->query("SELECT COUNT(*) FROM content_comments WHERE status='pending'")->fetchColumn(); } catch (Throwable) { $adminPendingComments = 0; }
 
 $adminNewsActive = $adminPathIs('/admin/news') || $currentAdminDir === 'news' || $currentAdminType === 'news';
 $adminArticlesActive = $adminPathIs('/admin/articles') || $currentAdminDir === 'articles' || $currentAdminType === 'article';
@@ -73,6 +79,7 @@ $adminVideosActive = $adminPathIs('/admin/videos') || $currentAdminPage === 'vid
 $adminAudiosActive = $adminPathIs('/admin/audios') || $currentAdminPage === 'audios.php';
 $adminUploadsActive = $adminPathMatches(['/admin/uploads', '/admin/media']) || $currentAdminDir === 'media';
 $adminMessagesActive = $adminPathIs('/admin/messages') || $currentAdminDir === 'messages' || $currentAdminPage === 'messages.php';
+$adminCommentsActive = $adminPathIs('/admin/comments') || $currentAdminDir === 'comments';
 $adminBannersActive = $adminPathIs('/admin/banners') || $currentAdminDir === 'banners';
 $adminUsersActive = $adminPathIs('/admin/users') || $adminPathIs('/admin/members') || in_array($currentAdminDir, ['users', 'members'], true);
 $adminSettingsActive = $adminPathIs('/admin/settings') || $currentAdminPage === 'settings.php';
@@ -107,9 +114,10 @@ $adminNavigationGroups = [
     ],
     [
         'key' => 'communications', 'label' => 'پیام‌ها و اعلان‌ها', 'icon' => 'bi-chat-left-text',
-        'active' => $adminMessagesActive || $adminBannersActive,
+        'active' => $adminMessagesActive || $adminBannersActive || $adminCommentsActive,
         'items' => [
             ['label' => 'پیام‌های تماس', 'href' => url('admin/messages'), 'icon' => 'bi-envelope', 'active' => $adminMessagesActive, 'badge' => $adminUnreadMessages],
+            ['label' => 'نظرات کاربران', 'href' => url('admin/comments'), 'icon' => 'bi-chat-square-text', 'active' => $adminCommentsActive, 'badge' => $adminPendingComments],
             ['label' => 'بنر و اعلان ویژه', 'href' => url('admin/banners'), 'icon' => 'bi-megaphone', 'active' => $adminBannersActive],
         ],
     ],

@@ -128,6 +128,19 @@ unset ADMIN_PASSWORD
 `/api/mobile-feed` برای سازگاری پابرجاست. آزمون قرارداد: `node tests/mobile-api.mjs`
 (گردش‌کار **Mobile API tests** همین را در CI اجرا می‌کند).
 
+## تعامل وب: لایک و نظرات
+
+- هر صفحهٔ جزئیات (مطلب/خبر/گزارش/پژوهش/سخنرانی، کتاب، درس، رسانه) نوار تعامل دارد:
+  لایک و نظر با شمار واقعی از دیتابیس، بدون رفرش و با CSRF.
+- نظرات نیازمند حساب کاربری‌اند؛ پیش‌فرض «تأیید پیش از انتشار» روشن است. پاسخ یک‌سطحی،
+  صفحه‌بندی «نمایش بیشتر» و حذف توسط نویسنده/مدیر پشتیبانی می‌شود.
+- مدیریت: `/admin/comments` (تأیید/رد/حذف/فیلتر) و کارت تنظیمات در `/admin/settings`.
+- نقاط پایانی: `/api/interactions/likes.php` و `/api/interactions/comments.php`
+  (بدنهٔ `x-www-form-urlencoded`؛ جزئیات در [docs/interactions-report-fa.md](docs/interactions-report-fa.md)).
+- جدول `content_comments` افزایشی است و با `php bin/migrate.php` ساخته می‌شود؛
+  مهاجرت‌های دستی: `database/migrations/0004-content-comments.{postgres,mysql}.sql`.
+  آزمون: `node tests/interactions.mjs`.
+
 ## آزمون‌ها
 
 آزمون‌های HTTP در دیتابیس **آزمایشی و قابل حذف** محتوا ایجاد می‌کنند؛ روی سایت واقعی اجرا نکنید.

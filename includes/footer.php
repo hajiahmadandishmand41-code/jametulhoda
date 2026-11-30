@@ -130,6 +130,10 @@ $jhdCopyrightYear = $jhdCopyrightYearParts['year'] ?? (int)date('Y');
 <script src="<?= asset('vendor/plyr.js') ?>"></script>
 <script src="<?= asset('js/main.js') ?>"></script>
 <script src="<?= asset('js/media-player.js') ?>" defer></script>
+<?php if (!empty($GLOBALS['JHD_NEEDS_INTERACTIONS'])): ?>
+<!-- نوار لایک/نظر فقط در صفحه‌هایی که واقعاً آن را رندر می‌کنند بارگذاری می‌شود. -->
+<script src="<?= asset('js/interactions.js') ?>" defer></script>
+<?php endif; ?>
 <?php if (!empty($GLOBALS['JHD_NEEDS_GALLERY'])): ?>
 <script src="<?= asset('js/gallery.js') ?>" defer></script>
 <?php endif; ?>

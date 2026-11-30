@@ -386,3 +386,22 @@ CREATE TABLE IF NOT EXISTS content_view_receipts (
     view_day DATE NOT NULL,
     PRIMARY KEY (post_id, visitor_hash, view_day)
 );
+
+-- User comments (additive). Plain text body; moderated before publication.
+CREATE TABLE IF NOT EXISTS content_comments (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref_type     VARCHAR(20) NOT NULL,
+  ref_id       INTEGER NOT NULL,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  parent_id    INTEGER NULL REFERENCES content_comments(id) ON DELETE CASCADE,
+  body         TEXT NOT NULL,
+  status       VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  is_pinned    SMALLINT NOT NULL DEFAULT 0,
+  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  moderated_by INTEGER NULL,
+  moderated_at DATETIME NULL
+);
+CREATE INDEX IF NOT EXISTS content_comments_ref ON content_comments(ref_type, ref_id, status, created_at);
+CREATE INDEX IF NOT EXISTS content_comments_parent ON content_comments(parent_id);
+CREATE INDEX IF NOT EXISTS content_comments_user ON content_comments(user_id, created_at);

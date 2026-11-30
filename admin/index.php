@@ -26,6 +26,8 @@ $totalCollections = $count("SELECT COUNT(*) FROM lesson_collections WHERE is_act
 $totalMedia       = $count("SELECT COUNT(*) FROM media_files");
 $totalMsgs        = $count("SELECT COUNT(*) FROM contact_messages");
 $unreadMsgs       = $count("SELECT COUNT(*) FROM contact_messages WHERE is_read=0");
+$totalComments    = $count("SELECT COUNT(*) FROM content_comments");
+$pendingComments  = $count("SELECT COUNT(*) FROM content_comments WHERE status='pending'");
 $userCounts       = jhd_count_users();
 $totalUsers       = array_sum($userCounts);
 
@@ -97,10 +99,11 @@ $dashboardStatGroups = [
         'id' => 'dashboard-operations',
         'title' => 'رسانه و پیام‌ها',
         'description' => 'فایل‌های موجود و پیام‌هایی که نیاز به پیگیری دارند.',
-        'columns' => 'col-6 col-lg-6',
+        'columns' => 'col-6 col-lg-4',
         'items' => [
             ['label' => 'فایل‌های رسانه', 'value' => $totalMedia, 'href' => url('admin/uploads'), 'icon' => 'bi-images', 'tone' => 'violet'],
             ['label' => 'کل پیام‌های تماس', 'value' => $totalMsgs, 'note' => 'خوانده‌نشده: ' . jhd_persian_digits($unreadMsgs), 'href' => url('admin/messages'), 'icon' => 'bi-envelope', 'tone' => 'rose'],
+            ['label' => 'نظرات کاربران', 'value' => $totalComments, 'note' => 'در انتظار تأیید: ' . jhd_persian_digits($pendingComments), 'href' => url('admin/comments'), 'icon' => 'bi-chat-square-text', 'tone' => 'green'],
         ],
     ],
 ];

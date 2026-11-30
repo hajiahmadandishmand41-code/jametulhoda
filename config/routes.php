@@ -48,6 +48,14 @@ return [
         '/api/mobile/auth/change-password' => ['file' => 'api/mobile/auth.php', 'get' => ['action' => 'change-password']],
         '/api/mobile/auth/logout'    => ['file' => 'api/mobile/auth.php', 'get' => ['action' => 'logout']],
         '/api/mobile/likes'          => 'api/mobile/likes.php',
+        // ─── تعامل وب (لایک و نظرات صفحات عمومی) ────────────────────────
+        // JSON، فقط از همان مبدأ و با نشست + CSRF. مسیر فیزیکی `.php` هم
+        // ثبت شده تا میزبان‌های بدون mod_rewrite دقیقاً همان endpoint را
+        // اجرا کنند و هیچ فایل تازه‌ای بیرون از جدول مسیرها لو نرود.
+        '/api/interactions/likes'       => 'api/interactions/likes.php',
+        '/api/interactions/likes.php'   => 'api/interactions/likes.php',
+        '/api/interactions/comments'    => 'api/interactions/comments.php',
+        '/api/interactions/comments.php' => 'api/interactions/comments.php',
         '/about'                => 'pages/about.php',
         '/announcements'        => 'pages/announcements.php',
         '/article'              => 'pages/post.php',
@@ -143,6 +151,8 @@ return [
         '/admin/members'             => 'admin/members/index.php',
         '/admin/diagnostics'         => 'admin/diagnostics.php',
         '/admin/messages'            => 'admin/messages/index.php',
+        // مدیریت نظرات کاربران (تأیید/رد/حذف) — یک کنترلر واحد
+        '/admin/comments'            => 'admin/comments/index.php',
         '/admin/media'               => 'admin/media/index.php',
         '/admin/categories'          => 'admin/categories/index.php',
         '/admin/topics'              => 'admin/topics/index.php',

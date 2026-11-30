@@ -173,6 +173,13 @@ $bookDownloadWordUrl = $bookDetailUrl . (str_contains($bookDetailUrl, '?') ? '&'
   </section>
   <?php endif; ?>
 
+  <?= jhd_render_interactions([
+    'type'  => 'book',
+    'id'    => (int)$book['id'],
+    'url'   => $bookCanonical,
+    'title' => (string)$book['title'],
+  ]) ?>
+
   <nav class="jhd-book-navigation" aria-label="پیوندهای کتاب">
     <a href="<?= sanitize(siteUrl('books')) ?>" class="btn btn-outline-secondary"><i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>بازگشت به کتابخانه</a>
   </nav>
