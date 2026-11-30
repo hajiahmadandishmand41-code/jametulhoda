@@ -84,6 +84,13 @@ $lessonViewsBefore = (int)$db->query('SELECT view_count FROM lessons WHERE id='.
 recordContentView($lessonViewId, 'lesson');
 recordContentView($lessonViewId, 'lesson');
 verify((int)$db->query('SELECT view_count FROM lessons WHERE id='.$lessonViewId)->fetchColumn()===$lessonViewsBefore+2, 'each eligible lesson view increments the lesson counter');
+$adminFixture = $db->query('SELECT * FROM users WHERE id=1')->fetch();
+verify(is_array($adminFixture), 'staff view test fixture exists');
+jhd_establish_session($adminFixture, false);
+verify(isLoggedIn(), 'staff session is active for view counter regression');
+$staffViewsBefore = (int)$db->query('SELECT view_count FROM posts WHERE id='.$id)->fetchColumn();
+recordContentView($id);
+verify((int)$db->query('SELECT view_count FROM posts WHERE id='.$id)->fetchColumn()===$staffViewsBefore+1, 'signed-in staff public page view is counted');
 $db->exec("UPDATE posts SET published_at='2026-01-01' WHERE post_type='news'");
 $news = $db->query("SELECT id FROM posts WHERE post_type='news' ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
 $adjacent = getAdjacentPosts((int)$news[1]);
