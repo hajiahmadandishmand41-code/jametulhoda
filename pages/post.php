@@ -81,6 +81,13 @@ if (!$post || ($normalizedExpected !== '' && ($post['post_type'] ?? '') !== $nor
  */
 jhd_redirect_to_canonical(postUrl($post), jhd_post_canonical_path($post));
 recordContentView((int)$post['id']);
+try {
+    $viewCountStmt = $db->prepare('SELECT view_count FROM posts WHERE id = ?');
+    $viewCountStmt->execute([(int)$post['id']]);
+    $post['view_count'] = (int)$viewCountStmt->fetchColumn();
+} catch (Throwable $e) {
+    error_log('post view count read failed: ' . get_class($e));
+}
 
 require_once __DIR__ . '/../includes/post-gallery.php';
 
@@ -233,7 +240,7 @@ $interactionHtml = jhd_render_interactions([
         <?php endif; ?>
     <?php endif; ?>
 
-    <?php if (!$videoFirst && $renderImageBlock): ?><?= $interactionHtml ?><?php endif; ?>
+    
 
     <?php if ($postVideos): ?>
     <?php $firstVideoUrl = url($postVideos[0]['file_path']); $videoPoster = !empty($postVideos[0]['thumbnail']) ? imgUrl($postVideos[0]['thumbnail']) : ''; ?>
@@ -256,7 +263,7 @@ $interactionHtml = jhd_render_interactions([
     </section>
     <?php endif; ?>
 
-    <?php if ($postVideos && ($videoFirst || !$renderImageBlock)): ?><?= $interactionHtml ?><?php endif; ?>
+    
 
     <?php if ($videoFirst && $renderImageBlock): ?>
         <?php if (count($featuredImagePaths) > 1): ?>
@@ -290,7 +297,7 @@ $interactionHtml = jhd_render_interactions([
     </section>
     <?php endif; ?>
 
-    <?php if (!$renderImageBlock && !$postVideos): ?><?= $interactionHtml ?><?php endif; ?>
+    
 
     <?php
     $articleOutline = [];
@@ -350,8 +357,7 @@ $interactionHtml = jhd_render_interactions([
     </div>
     <?php endif; ?>
 
-    <?php if ($interactionHtml === ''): ?><?= jhd_share_row($postCanonicalUrl, (string)$post['title']) ?><?php endif; ?>
-    <?php if (!empty($postPageCfg['show_related']) && $related): ?>
+        <?php if (!empty($postPageCfg['show_related']) && $related): ?>
     <?php $relSlice = array_slice($related, 0, (int)($postPageCfg['related_limit'] ?? 4)); ?>
     <section class="mt-4" aria-labelledby="related-heading" data-display-mode="<?= sanitize((string)($postPageCfg['mode'] ?? 'rows')) ?>"><h2 class="h4" id="related-heading">مطالب مرتبط</h2>
       <?= jhd_render_section_items($relSlice, 'post', (string)($postPageCfg['mode'] ?? 'auto'), $postPageCfg) ?>
@@ -373,6 +379,7 @@ $interactionHtml = jhd_render_interactions([
      * پربازدید از /admin/settings کنترل می‌شود؛ دادهٔ خالی = بخش رندرنشده.
      */
     echo jhd_post_end_rails($post);
+    echo $interactionHtml !== '' ? $interactionHtml : jhd_share_row($postCanonicalUrl, (string)$post['title']);
     ?>
 </article>
 </div>
