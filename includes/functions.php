@@ -1219,13 +1219,6 @@ function getPosts(array $opts = []): array {
  * otherwise dominate the ranking.
  */
 /**
- * Record every eligible public page view for a published post or speech.
- *
- * Each real page GET increments the counter, including refreshes and repeat
- * visits from the same browser. Staff previews, bots and speculative preloads
- * are excluded. The single UPDATE is atomic under concurrent requests.
- */
-/**
  * Record every eligible public page view for a published post, speech or lesson.
  *
  * Each real page GET increments the counter, including refreshes, repeat visits,
