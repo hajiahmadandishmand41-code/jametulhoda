@@ -231,7 +231,7 @@ unset($navRoute);
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101d33">
+<meta name="theme-color" content="#104b37">
 <meta name="plyr-sprite" content="<?= asset('vendor/plyr.svg') ?>">
 <?php
 /**
@@ -358,6 +358,7 @@ if (!$noindexSeo) {
 <link rel="stylesheet" href="<?= asset('css/design-system.css') ?>">
 <link rel="stylesheet" href="<?= asset('css/modern-theme.css') ?>">
 <script src="<?= asset('js/interface.js') ?>" defer></script>
+<script src="<?= asset('js/reading-progress.js') ?>" defer></script>
 </head>
 <body class="jhd-public-site<?= !empty($authNoindex) ? ' jhd-login-site' : '' ?>">
 <a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
