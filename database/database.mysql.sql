@@ -216,12 +216,15 @@ CREATE TABLE IF NOT EXISTS media_files (
   kind       VARCHAR(30) NOT NULL DEFAULT 'image',
   file_path  VARCHAR(500) NOT NULL,
   title      VARCHAR(300) NULL,
+  view_count INT NOT NULL DEFAULT 0,
   sort_order INTEGER NOT NULL DEFAULT 0,
   created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id)
  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX media_files_idx_ref ON media_files (ref_type, ref_id);
 CREATE INDEX media_files_idx_kind ON media_files (kind);
+-- Additive view counter for existing MySQL/MariaDB installations.
+ALTER TABLE media_files ADD COLUMN view_count INT NOT NULL DEFAULT 0;
 
 -- setting_key: "key" is a reserved word in MySQL and cannot be a column name.
 CREATE TABLE IF NOT EXISTS settings (
@@ -252,12 +255,15 @@ CREATE TABLE IF NOT EXISTS books (
   sort_order  INT NOT NULL DEFAULT 0,
   status      VARCHAR(30) NOT NULL DEFAULT 'published' CHECK (status IN ('published','draft')),
   downloads   INTEGER NOT NULL DEFAULT 0,
+  view_count  INT NOT NULL DEFAULT 0,
   created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id)
  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE INDEX books_idx_created ON books (created_at);
 CREATE INDEX books_idx_featured ON books(is_featured);
+-- Additive view counter for existing MySQL/MariaDB installations.
+ALTER TABLE books ADD COLUMN view_count INT NOT NULL DEFAULT 0;
 
 -- Junction: books <-> topics
 CREATE TABLE IF NOT EXISTS book_topics (

@@ -42,6 +42,17 @@ $bookCanonicalPath = trim((string)($book['slug'] ?? '')) !== ''
     ? jhd_route_path('book', ['slug' => (string)$book['slug']])
     : jhd_route_path('book', ['id' => (int)$book['id']]);
 jhd_redirect_to_canonical(bookUrl($book), $bookCanonicalPath);
+recordContentView((int)$book['id'], 'book');
+try {
+    $counterDb = tryGetDB();
+    if ($counterDb instanceof PDO) {
+        $bookViewStmt = $counterDb->prepare('SELECT view_count FROM books WHERE id = ?');
+        $bookViewStmt->execute([(int)$book['id']]);
+        $book['view_count'] = (int)$bookViewStmt->fetchColumn();
+    }
+} catch (Throwable $e) {
+    error_log('book view count read failed: ' . get_class($e));
+}
 
 $pageTitle = $book['title'];
 $canonicalOverride = bookUrl($book);
@@ -71,6 +82,7 @@ $resolvedBookMedia = jhd_resolve_featured_media($book, 'book');
 $topics = getTopicsForBook((int)$book['id']);
 $attachments = getMediaFor('book', (int)$book['id'], 'document');
 $related = !empty($bookPageCfg['show_related']) ? getRelatedBooks((int)$book['id'], (int)($bookPageCfg['related_limit'] ?? 6)) : [];
+$GLOBALS['JHD_DISABLE_PUBLIC_CACHE'] = true;
 require __DIR__.'/../includes/header.php';
 ?>
 
@@ -118,6 +130,7 @@ $bookDownloadWordUrl = $bookDetailUrl . (str_contains($bookDetailUrl, '?') ? '&'
     'id'    => (int)$book['id'],
     'url'   => $bookCanonical,
     'title' => (string)$book['title'],
+    'views' => (int)($book['view_count'] ?? 0),
   ]); ?>
 
   <?php if (!empty($book['author']) || !empty($book['translator']) || !empty($book['publisher']) || !empty($book['publish_year']) || !empty($book['pages'])): ?>

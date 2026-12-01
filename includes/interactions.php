@@ -713,7 +713,7 @@ function jhd_render_interactions(array $opts): string
     $refId = (int)($opts['id'] ?? 0);
     if (!jhd_interaction_type_valid($refType) || $refId < 1) return '';
     $settings = jhd_interaction_settings();
-    if (!$settings['likes'] && !$settings['comments']) return '';
+    if (!$settings['likes'] && !$settings['comments'] && !array_key_exists('views', $opts)) return '';
     if (!jhd_interactions_ready()) return '';
     $GLOBALS['JHD_NEEDS_INTERACTIONS'] = true;
 

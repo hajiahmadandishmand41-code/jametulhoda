@@ -200,6 +200,7 @@ CREATE TABLE IF NOT EXISTS media_files (
   kind       VARCHAR(30) NOT NULL DEFAULT 'image',
   file_path  VARCHAR(500) NOT NULL,
   title      VARCHAR(300)     NULL,
+  view_count INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id)
 );
@@ -240,6 +241,7 @@ CREATE TABLE IF NOT EXISTS books (
   sort_order  INT NOT NULL DEFAULT 0,
   status      VARCHAR(30) NOT NULL DEFAULT 'published' CHECK (status IN ('published','draft')),
   downloads   INTEGER NOT NULL DEFAULT 0,
+  view_count  INTEGER NOT NULL DEFAULT 0,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id)
@@ -283,6 +285,8 @@ ALTER TABLE media_files ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEF
 -- the new, better-behaved counter (see database/migrations/0002-…).
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS view_count INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE lessons ADD COLUMN IF NOT EXISTS view_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE books ADD COLUMN IF NOT EXISTS view_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE media_files ADD COLUMN IF NOT EXISTS view_count INTEGER NOT NULL DEFAULT 0;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'posts' AND column_name = 'views') THEN

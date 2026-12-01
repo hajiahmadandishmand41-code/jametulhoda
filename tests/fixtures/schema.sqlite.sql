@@ -193,6 +193,7 @@ CREATE TABLE IF NOT EXISTS media_files (
   kind       VARCHAR(30) NOT NULL DEFAULT 'image',
   file_path  VARCHAR(500) NOT NULL,
   title      VARCHAR(300) NULL,
+  view_count INTEGER NOT NULL DEFAULT 0,
   sort_order INTEGER NOT NULL DEFAULT 0,
   created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -226,6 +227,7 @@ CREATE TABLE IF NOT EXISTS books (
   sort_order  INT NOT NULL DEFAULT 0,
   status      VARCHAR(30) NOT NULL DEFAULT 'published' CHECK (status IN ('published','draft')),
   downloads   INTEGER NOT NULL DEFAULT 0,
+  view_count  INTEGER NOT NULL DEFAULT 0,
   created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

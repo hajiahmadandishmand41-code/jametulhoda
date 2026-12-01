@@ -84,6 +84,30 @@ $lessonViewsBefore = (int)$db->query('SELECT view_count FROM lessons WHERE id='.
 recordContentView($lessonViewId, 'lesson');
 recordContentView($lessonViewId, 'lesson');
 verify((int)$db->query('SELECT view_count FROM lessons WHERE id='.$lessonViewId)->fetchColumn()===$lessonViewsBefore+2, 'each eligible lesson view increments the lesson counter');
+$bookViewId = (int)$db->query("SELECT id FROM books WHERE status='published' LIMIT 1")->fetchColumn();
+verify($bookViewId > 0, 'published book fixture exists for view counter');
+$bookViewsBefore = (int)$db->query('SELECT view_count FROM books WHERE id='.$bookViewId)->fetchColumn();
+recordContentView($bookViewId, 'book');
+recordContentView($bookViewId, 'book');
+verify((int)$db->query('SELECT view_count FROM books WHERE id='.$bookViewId)->fetchColumn()===$bookViewsBefore+2, 'each eligible book view increments the book counter');
+
+$mediaFixturePath = 'tests/view-counter-media-' . $id . '.mp4';
+$mediaInsert = $db->prepare("INSERT INTO media_files (ref_type, ref_id, kind, file_path, title) VALUES ('post', ?, 'video', ?, 'View counter fixture')");
+$mediaInsert->execute([$id, $mediaFixturePath]);
+$mediaViewId = (int)$db->lastInsertId();
+verify($mediaViewId > 0, 'standalone media view fixture created');
+recordContentView($mediaViewId, 'media');
+recordContentView($mediaViewId, 'media');
+$mediaViewsAfter = (int)$db->query('SELECT view_count FROM media_files WHERE id='.$mediaViewId)->fetchColumn();
+verify($mediaViewsAfter === 2, 'each eligible standalone video view increments the media counter');
+
+$draftMediaPath = 'tests/view-counter-draft-media-' . $draftId . '.mp4';
+$draftMediaInsert = $db->prepare("INSERT INTO media_files (ref_type, ref_id, kind, file_path, title) VALUES ('post', ?, 'video', ?, 'Draft parent fixture')");
+$draftMediaInsert->execute([$draftId, $draftMediaPath]);
+$draftMediaViewId = (int)$db->lastInsertId();
+recordContentView($draftMediaViewId, 'media');
+verify((int)$db->query('SELECT view_count FROM media_files WHERE id='.$draftMediaViewId)->fetchColumn()===0, 'media linked to a draft post is not counted');
+$db->prepare('DELETE FROM media_files WHERE id IN (?, ?)')->execute([$mediaViewId, $draftMediaViewId]);
 $adminFixture = $db->query('SELECT * FROM users WHERE id=1')->fetch();
 verify(is_array($adminFixture), 'staff view test fixture exists');
 jhd_establish_session($adminFixture, false);
