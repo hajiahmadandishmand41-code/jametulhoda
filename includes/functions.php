@@ -2145,18 +2145,18 @@ function jhd_normalize_home_about_strip(array $cfg): array {
         'title' => 'آشنایی با جامعة‌الهدی',
         'text' => 'پایگاه علمی و آموزشی برای نشر معارف اسلامی، دروس حوزوی و پژوهش‌های دینی.',
         'link_label' => 'دربارهٔ مدرسه',
-        'tone' => 'midnight',
+        'tone' => 'green',
     ];
     $title = is_string($cfg['title'] ?? null) ? trim($cfg['title']) : $defaults['title'];
     $text = is_string($cfg['text'] ?? null) ? trim($cfg['text']) : $defaults['text'];
     $linkLabel = is_string($cfg['link_label'] ?? null) ? trim($cfg['link_label']) : $defaults['link_label'];
-    $tone = is_string($cfg['tone'] ?? null) ? $cfg['tone'] : 'midnight';
+    $tone = is_string($cfg['tone'] ?? null) ? $cfg['tone'] : 'green';
     return [
         'enabled' => array_key_exists('enabled', $cfg) ? (!empty($cfg['enabled']) ? 1 : 0) : 1,
         'title' => mb_substr($title !== '' ? $title : $defaults['title'], 0, 90),
         'text' => mb_substr($text !== '' ? $text : $defaults['text'], 0, 200),
         'link_label' => mb_substr($linkLabel !== '' ? $linkLabel : $defaults['link_label'], 0, 50),
-        'tone' => in_array($tone, ['midnight', 'blue', 'rose'], true) ? $tone : 'midnight',
+        'tone' => in_array($tone, ['green', 'midnight', 'blue', 'rose'], true) ? $tone : 'green',
     ];
 }
 
