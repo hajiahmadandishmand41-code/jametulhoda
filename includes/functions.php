@@ -2138,6 +2138,46 @@ function jhd_homepage_settings(): array {
     return jhd_normalize_home_config(is_array($cfg) ? $cfg : []);
 }
 
+/** تنظیمات امن نوار معرفی کوتاه صفحهٔ اصلی؛ در همان جدول settings و بدون migration. */
+function jhd_normalize_home_about_strip(array $cfg): array {
+    $defaults = [
+        'enabled' => 1,
+        'title' => 'آشنایی با جامعة‌الهدی',
+        'text' => 'پایگاه علمی و آموزشی برای نشر معارف اسلامی، دروس حوزوی و پژوهش‌های دینی.',
+        'link_label' => 'دربارهٔ مدرسه',
+        'tone' => 'midnight',
+    ];
+    $title = is_string($cfg['title'] ?? null) ? trim($cfg['title']) : $defaults['title'];
+    $text = is_string($cfg['text'] ?? null) ? trim($cfg['text']) : $defaults['text'];
+    $linkLabel = is_string($cfg['link_label'] ?? null) ? trim($cfg['link_label']) : $defaults['link_label'];
+    $tone = is_string($cfg['tone'] ?? null) ? $cfg['tone'] : 'midnight';
+    return [
+        'enabled' => !empty($cfg['enabled']) ? 1 : 0,
+        'title' => mb_substr($title !== '' ? $title : $defaults['title'], 0, 90),
+        'text' => mb_substr($text !== '' ? $text : $defaults['text'], 0, 200),
+        'link_label' => mb_substr($linkLabel !== '' ? $linkLabel : $defaults['link_label'], 0, 50),
+        'tone' => in_array($tone, ['midnight', 'blue', 'rose'], true) ? $tone : 'midnight',
+    ];
+}
+
+function jhd_home_about_strip_settings(): array {
+    $cfg = json_decode((string)getSetting('home_about_strip_config', ''), true);
+    return jhd_normalize_home_about_strip(is_array($cfg) ? $cfg : []);
+}
+
+function jhd_render_home_about_strip(?array $settings = null): string {
+    $cfg = jhd_normalize_home_about_strip($settings ?? jhd_home_about_strip_settings());
+    if (empty($cfg['enabled'])) return '';
+    return '<section class="jhd-about-strip jhd-about-strip--' . sanitize($cfg['tone']) . '" aria-labelledby="jhd-about-strip-heading">'
+        . '<div class="container"><div class="jhd-about-strip__inner">'
+        . '<div class="jhd-about-strip__copy"><span class="jhd-about-strip__eyebrow">معرفی کوتاه</span>'
+        . '<div><h2 id="jhd-about-strip-heading">' . sanitize($cfg['title']) . '</h2>'
+        . '<p>' . sanitize($cfg['text']) . '</p></div></div>'
+        . '<a class="jhd-about-strip__link" href="' . sanitize(url('about')) . '"><span>' . sanitize($cfg['link_label']) . '</span>'
+        . '<i class="bi bi-arrow-left" aria-hidden="true"></i></a>'
+        . '</div></div></section>';
+}
+
 /** فهرست حالت‌های نمایش پشتیبانی‌شده برای بخش‌های صفحهٔ اصلی و صفحات داخلی. */
 function jhd_display_mode_options(): array {
     return [
@@ -2196,7 +2236,7 @@ function jhd_normalize_home_config(array $cfg): array {
         $out['layout'][$key] = [
             'title'          => mb_substr(trim(is_string($item['title'] ?? null) ? $item['title'] : $label), 0, 100) ?: $label,
             'order'          => max(0, min(99, (int)($item['order'] ?? array_search($key, array_keys($labels))))),
-            'limit'          => max(1, min(in_array($key, ['popular', 'latest'], true) ? 3 : 12, (int)($item['limit'] ?? 3))),
+            'limit'          => max(1, min(12, (int)($item['limit'] ?? 3))),
             'category'       => max(0, (int)($item['category'] ?? 0)),
             'topic_id'       => max(0, (int)($item['topic_id'] ?? 0)),
             'mode'           => in_array($itemMode, $allowedModes, true) ? $itemMode : 'auto',
@@ -2208,6 +2248,8 @@ function jhd_normalize_home_config(array $cfg): array {
             'show_excerpt'   => array_key_exists('show_excerpt', $item) ? ((string)$item['show_excerpt'] !== '0' && $item['show_excerpt'] !== false ? 1 : 0) : 1,
             'show_date'      => array_key_exists('show_date', $item) ? ((string)$item['show_date'] !== '0' && $item['show_date'] !== false ? 1 : 0) : 1,
             'show_meta'      => array_key_exists('show_meta', $item) ? ((string)$item['show_meta'] !== '0' && $item['show_meta'] !== false ? 1 : 0) : 1,
+            'show_topics'    => array_key_exists('show_topics', $item) ? ((string)$item['show_topics'] !== '0' && $item['show_topics'] !== false ? 1 : 0) : 0,
+            'show_counts'    => array_key_exists('show_counts', $item) ? ((string)$item['show_counts'] !== '0' && $item['show_counts'] !== false ? 1 : 0) : 1,
             'more_url'       => mb_substr($moreUrl, 0, 200),
             'more_label'     => $moreLabel,
             'more_text'      => $moreLabel,
