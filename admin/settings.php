@@ -461,7 +461,7 @@ $sets = array_merge($sets, $formValues);
                                     </label>
                                     <div class="d-flex gap-2 mb-2">
                                       <label class="small flex-grow-1">ترتیب (کوچک‌تر، بالاتر)<input class="form-control form-control-sm" type="number" min="0" max="99" name="homepage_layout[<?= $sectionKey ?>][order]" value="<?= (int)$secCfg['order'] ?>"></label>
-                                      <label class="small flex-grow-1">تعداد آیتم<input class="form-control form-control-sm" type="number" min="1" max="12" name="homepage_layout[<?= $sectionKey ?>][limit]" value="<?= (int)$secCfg['limit'] ?>"></label>
+                                      <label class="small flex-grow-1">تعداد آیتم<input class="form-control form-control-sm" type="number" min="1" max="<?= in_array($sectionKey, ['popular', 'latest'], true) ? 3 : 12 ?>" name="homepage_layout[<?= $sectionKey ?>][limit]" value="<?= (int)$secCfg['limit'] ?>"></label>
                                     </div>
                                     <?php if ($sectionKey !== 'feature'): ?>
                                     <label class="form-label small mb-1">حالت نمایش کارت‌ها
