@@ -66,6 +66,14 @@ $pageTitle = $mediaTitle;
 $pageDesc = excerpt(($isAudio ? 'صوت: ' : 'ویدیو: ') . $parent['title'], 160);
 // One media item = one URL: /video/<id> or /audio/<id>.
 jhd_redirect_to_canonical(mediaUrl($kind, (int)$media['id']), jhd_route_path($kind, ['id' => (int)$media['id']]));
+recordContentView((int)$media['id'], 'media');
+try {
+    $mediaViewStmt = $db->prepare('SELECT view_count FROM media_files WHERE id = ?');
+    $mediaViewStmt->execute([(int)$media['id']]);
+    $media['view_count'] = (int)$mediaViewStmt->fetchColumn();
+} catch (Throwable $e) {
+    error_log('media view count read failed: ' . get_class($e));
+}
 $canonicalOverride = mediaUrl($kind, (int)$media['id']);
 $fileUrl = siteUrl(ltrim($media['file_path'], '/'));
 $poster = !empty($parent['featured_image']) ? imgUrl($parent['featured_image']) : '';
@@ -118,6 +126,7 @@ if ($isAudio) {
 }
 $mediaJsonLd = json_encode($mediaSchema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
+$GLOBALS['JHD_DISABLE_PUBLIC_CACHE'] = true;
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="breadcrumb-bar"><div class="container"><nav aria-label="breadcrumb"><ol class="breadcrumb mb-0">
@@ -149,6 +158,7 @@ require_once __DIR__ . '/../includes/header.php';
   'id'    => (int)$media['id'],
   'url'   => mediaUrl($kind, (int)$media['id']),
   'title' => (string)$mediaTitle,
+  'views' => (int)($media['view_count'] ?? 0),
 ]); ?>
 <?= $interactionHtml !== '' ? $interactionHtml : jhd_share_row(mediaUrl($kind, (int)$media['id']), (string)$mediaTitle) ?>
 
