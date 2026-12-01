@@ -356,6 +356,7 @@ if (!$noindexSeo) {
 <link rel="stylesheet" href="<?= asset('vendor/icons/bootstrap-icons.min.css') ?>">
 <link rel="stylesheet" href="<?= asset('vendor/plyr.css') ?>">
 <link rel="stylesheet" href="<?= asset('css/design-system.css') ?>">
+<link rel="stylesheet" href="<?= asset('css/modern-theme.css') ?>">
 <script src="<?= asset('js/interface.js') ?>" defer></script>
 </head>
 <body class="jhd-public-site<?= !empty($authNoindex) ? ' jhd-login-site' : '' ?>">
