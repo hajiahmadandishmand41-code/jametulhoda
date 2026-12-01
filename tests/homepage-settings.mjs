@@ -57,6 +57,7 @@ r=await get('/login',{method:'POST',headers:{'Content-Type':'application/x-www-f
 check(r.response.status===303,'admin login required and succeeds');
 const originalPage=await get('/admin/settings');
 const original=formValues(originalPage.body);
+check(originalPage.body.includes('name="homepage_layout[news][show_topics]"') && originalPage.body.includes('name="homepage_layout[topics][show_counts]"') && !originalPage.body.includes('name="homepage_layout[news][show_counts]"') && !originalPage.body.includes('name="homepage_layout[books][show_topics]"'),'admin only exposes supported card component controls');
 const modified=new URLSearchParams(original);
 const sectionKeys=['feature','popular','latest','news','writing','research','books','lessons','media'];
 modified.delete('homepage_sections[]');
@@ -64,8 +65,16 @@ for(const k of sectionKeys.filter(k=>k!=='media')) modified.append('homepage_sec
 modified.set('homepage_layout[news][title]','خبرهای منتخب آزمون');
 modified.set('homepage_layout[news][order]','0');
 modified.set('homepage_layout[feature][order]','99');
-modified.set('homepage_layout[latest][limit]','99'); // server must clamp
+modified.set('homepage_layout[latest][limit]','99'); // the latest feed is capped at three
 modified.set('homepage_layout[news][category]','5');
+modified.set('homepage_layout[news][show_topics]','1');
+modified.set('homepage_layout[topics][show_counts]','0');
+modified.set('home_about_strip_present','1');
+modified.set('home_about_strip[enabled]','1');
+modified.set('home_about_strip[title]','نوار معرفی آزمایشی');
+modified.set('home_about_strip[text]','متن کوتاه آزمایش نوار');
+modified.set('home_about_strip[link_label]','شناخت مدرسه');
+modified.set('home_about_strip[tone]','blue');
 try {
   await save(modified);
   home=await get('/');
@@ -74,7 +83,14 @@ try {
   check(home.body.indexOf('data-home-section="news"')<home.body.indexOf('data-home-section="feature"'),'custom order rendered');
   const reload=await get('/admin/settings'); const reloaded=formValues(reload.body);
   check(reloaded.get('homepage_layout[news][title]')==='خبرهای منتخب آزمون' && reloaded.get('homepage_layout[news][category]')==='5','title/category persisted after reload');
-  check(reloaded.get('homepage_layout[latest][limit]')==='3','max three enforced server side');
+  check(reloaded.get('homepage_layout[latest][limit]')==='3','latest feed count is clamped to three');
+  check(reloaded.get('homepage_layout[news][show_topics]')==='1' && reloaded.get('homepage_layout[topics][show_counts]')==='0','relevant card topics/counts settings persisted');
+  const mobileSelect=originalPage.body.match(/<select[^>]*name="homepage_layout\[news\]\[mobile_mode\]"[^>]*>[\s\S]*?<\/select>/)?.[0]||'';
+  const mobileOptions=[...mobileSelect.matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]);
+  assert.deepEqual(mobileOptions,['same','compact','list','slider','minimal'],'mobile display options match server-supported modes');
+  check(true,'mobile display selector exposes only supported modes');
+  check(reloaded.get('home_about_strip[title]')==='نوار معرفی آزمایشی' && reloaded.get('home_about_strip[tone]')==='blue','about strip settings persisted');
+  check(home.body.includes('jhd-about-strip--blue') && home.body.includes('نوار معرفی آزمایشی'),'about strip is rendered with selected style');
   const options=[...originalPage.body.matchAll(/<option value="((post|book|lesson):\d+)"[^>]*>([^<]+)<\/option>/g)];
   for(const [kind,label] of [['post','خبر'],['post','گزارش'],['post','مقاله'],['book','کتاب'],['lesson','درس']]) {
     const item=options.find(m=>m[2]===kind && decode(m[3]).trim().startsWith(label+' —'));

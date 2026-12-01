@@ -125,6 +125,7 @@ require_once __DIR__ . '/includes/header.php';
 <div class="jhd-homepage jhd-homepage--editorial" id="home-content" data-density="<?= sanitize($homeSettings['density']) ?>" data-thumb="<?= sanitize($homeSettings['thumb']) ?>">
 <div class="container jhd-home-titlebar"><h1 class="h3"><?= sanitize($siteName) ?>؛ پایگاه علمی و خبری</h1></div>
 <?php
+echo jhd_render_home_about_strip();
 echo jhd_render_home_banners('main');
 $shown = false;
 foreach ($layout as $key => $section) {
@@ -239,7 +240,7 @@ foreach ($layout as $key => $section) {
     $customMoreLabel = trim((string)($section['more_label'] ?? ''));
     $moreLabel = ($customMoreLabel !== '' && $customMoreLabel !== 'مشاهده همه') ? $customMoreLabel : $defaultMoreLabel;
     ?>
-    <section class="jhd-section" data-home-section="<?= sanitize($key) ?>" data-display-mode="<?= sanitize($mode) ?>"<?= $mobileMode !== 'inherit' ? ' data-mobile-mode="' . sanitize($mobileMode) . '"' : '' ?> aria-labelledby="home-<?= sanitize($key) ?>-heading">
+    <section class="jhd-section" data-home-section="<?= sanitize($key) ?>" data-display-mode="<?= sanitize($mode) ?>"<?= $mobileMode !== 'same' ? ' data-mobile-mode="' . sanitize($mobileMode) . '"' : '' ?> aria-labelledby="home-<?= sanitize($key) ?>-heading">
       <div class="container">
       <?= jhd_section_head(['title' => $section['title'], 'title_id' => 'home-' . $key . '-heading',
           'url' => $moreUrl,
