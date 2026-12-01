@@ -1209,16 +1209,6 @@ function getPosts(array $opts = []): array {
 }
 
 /**
- * Record one view for a published post.
- *
- * The counter is what the "پربازدیدترین‌ها" rail is built from. It is written
- * with a single indexed UPDATE and never inside the renderer's critical path:
- * a failure here must not break the page, so the error is logged and ignored.
- *
- * Editors and administrators are not counted — their own previews would
- * otherwise dominate the ranking.
- */
-/**
  * Record every eligible public page view for a published post, speech or lesson.
  *
  * Each real page GET increments the counter, including refreshes, repeat visits,
@@ -1226,7 +1216,13 @@ function getPosts(array $opts = []): array {
  * are excluded. The single UPDATE is atomic under concurrent requests.
  */
 function recordContentView(int $contentId, string $contentType = 'post'): void {
-    if ($contentId < 1 || !in_array($contentType, ['post', 'lesson'], true)) return;
+    $tables = [
+        'post' => 'posts',
+        'lesson' => 'lessons',
+        'book' => 'books',
+        'media' => 'media_files',
+    ];
+    if ($contentId < 1 || !isset($tables[$contentType])) return;
     if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'GET') return;
 
     $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
@@ -1241,9 +1237,34 @@ function recordContentView(int $contentId, string $contentType = 'post'): void {
         return;
     }
 
-    $table = $contentType === 'lesson' ? 'lessons' : 'posts';
     try {
-        $stmt = $db->prepare("UPDATE {$table} SET view_count = COALESCE(view_count, 0) + 1 WHERE id = ? AND status = 'published'");
+        if ($contentType === 'media') {
+            // Only standalone audio/video routes count; the parent must remain published.
+            $stmt = $db->prepare(
+                "UPDATE media_files
+                 SET view_count = COALESCE(view_count, 0) + 1
+                 WHERE id = ?
+                   AND kind IN ('audio', 'video')
+                   AND (
+                     (ref_type = 'post' AND EXISTS (
+                       SELECT 1 FROM posts p
+                       WHERE p.id = media_files.ref_id AND p.status = 'published'
+                     ))
+                     OR
+                     (ref_type = 'lesson' AND EXISTS (
+                       SELECT 1 FROM lessons l
+                       WHERE l.id = media_files.ref_id AND l.status = 'published'
+                     ))
+                   )"
+            );
+        } else {
+            $table = $tables[$contentType]; // table name comes only from the allow-list above
+            $stmt = $db->prepare(
+                "UPDATE {$table}
+                 SET view_count = COALESCE(view_count, 0) + 1
+                 WHERE id = ? AND status = 'published'"
+            );
+        }
         $stmt->execute([$contentId]);
         if ($stmt->rowCount() !== 1) {
             error_log('view counter did not update a published content row: ' . $contentType . ':' . $contentId);
