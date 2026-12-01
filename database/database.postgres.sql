@@ -159,6 +159,7 @@ CREATE TABLE IF NOT EXISTS lessons (
   collection_id  INTEGER REFERENCES lesson_collections(id) ON DELETE SET NULL,
   volume_id      INTEGER REFERENCES lesson_volumes(id) ON DELETE SET NULL,
   is_featured    SMALLINT NOT NULL DEFAULT 0,
+  view_count     INTEGER NOT NULL DEFAULT 0,
   created_by     INTEGER     NULL,
   created_at     TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     TIMESTAMPTZ     NOT NULL DEFAULT CURRENT_TIMESTAMP,
