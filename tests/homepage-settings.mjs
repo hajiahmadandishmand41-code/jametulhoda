@@ -39,7 +39,8 @@ async function save(params) {
   check(result.response.status===303,'settings committed with 303');
 }
 let home=await get('/');
-check(home.response.status===200 && !home.body.includes('class="jhd-about"') && !home.body.includes('معرفی مدرسه'),'no homepage introduction');
+check(home.response.status===200 && !home.body.includes('class="jhd-about"') && !home.body.includes('معرفی مدرسه'),'no obsolete homepage introduction');
+check(home.body.includes('jhd-about-strip--green'),'compact homepage identity strip defaults to forest green');
 for(const key of ['latest','popular']) {
   const section=home.body.match(new RegExp(`<section[^>]*data-home-section="${key}"[\\s\\S]*?<\\/section>`))?.[0]||'';
   check((section.match(/<article\b/g)||[]).length<=3,'max three '+key);
