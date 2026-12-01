@@ -54,6 +54,7 @@ $homepageSectionLabels = jhd_home_section_labels();
 $homepageCfg = jhd_homepage_settings();
 $homepageEnabled = $homepageCfg['sections'];
 $homepageHeroId = $homepageCfg['hero_post_id'];
+$aboutStripCfg = jhd_home_about_strip_settings();
 // ریل‌های انتهای مطلب: کلیدهای تازه در همان جدول settings (بدون migration).
 $railsCfg = jhd_content_rails_settings();
 $internalPagesCfg = jhd_internal_pages_config();
@@ -92,6 +93,7 @@ foreach (['book' => 'books', 'lesson' => 'lessons'] as $kind => $table) {
 
 $formValues = [];
 $error = '';
+$aboutStripPosted = false;
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     beginContentUploadScope();
@@ -252,6 +254,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         }
         $homepageConfigValue = json_encode($homepageCfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
+        $aboutStripPosted = !empty($_POST['home_about_strip_present']);
+        if ($aboutStripPosted) {
+            $rawStrip = $_POST['home_about_strip'] ?? [];
+            if (!is_array($rawStrip)) { http_response_code(400); exit('Invalid about strip setting'); }
+            foreach (['enabled', 'title', 'text', 'link_label', 'tone'] as $stripField) {
+                if (isset($rawStrip[$stripField]) && !is_string($rawStrip[$stripField])) {
+                    http_response_code(400); exit('Invalid about strip setting');
+                }
+            }
+            $rawStrip['enabled'] = !empty($rawStrip['enabled']) ? 1 : 0;
+            $aboutStripCfg = jhd_normalize_home_about_strip($rawStrip);
+        }
+        $aboutStripConfigValue = json_encode($aboutStripCfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
         $newLogo = '';
         if ($error === '' && (isset($_FILES['logo']) || jhdDirectUploadPath('logo') !== '')) {
             $directLogo = jhdDirectUploadPath('logo');
@@ -281,6 +297,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     upsertSetting($db, $field, $formValues[$field] ?? '');
                 }
                 upsertSetting($db, 'homepage_config', $homepageConfigValue);
+                if ($aboutStripPosted) {
+                    upsertSetting($db, 'home_about_strip_config', $aboutStripConfigValue);
+                }
                 upsertSetting($db, 'content_rails_config', $railsConfigValue);
                 if ($internalPagesPosted) {
                     upsertSetting($db, 'internal_pages_config', $internalPagesConfigValue);
@@ -348,6 +367,41 @@ $sets = array_merge($sets, $formValues);
                 </div>
             </section>
 
+            <section class="admin-card mb-4" aria-labelledby="admin-about-strip-heading">
+                <div class="admin-card-header" id="admin-about-strip-heading">نوار معرفی کوتاه صفحهٔ اصلی</div>
+                <div class="admin-card-body">
+                    <input type="hidden" name="home_about_strip_present" value="1">
+                    <label class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="home-about-strip-enabled" name="home_about_strip[enabled]" value="1"<?= !empty($aboutStripCfg['enabled']) ? ' checked' : '' ?>>
+                        <span class="form-check-label">نمایش نوار معرفی جامعة‌الهدی در صفحهٔ اصلی</span>
+                    </label>
+                    <div class="mb-2">
+                        <label class="form-label" for="home-about-strip-title">عنوان کوتاه</label>
+                        <input id="home-about-strip-title" class="form-control" name="home_about_strip[title]" maxlength="90" value="<?= sanitize($aboutStripCfg['title']) ?>">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label" for="home-about-strip-text">متن یک‌خطی معرفی</label>
+                        <textarea id="home-about-strip-text" class="form-control" name="home_about_strip[text]" rows="2" maxlength="200"><?= sanitize($aboutStripCfg['text']) ?></textarea>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label" for="home-about-strip-link">متن پیوند</label>
+                            <input id="home-about-strip-link" class="form-control" name="home_about_strip[link_label]" maxlength="50" value="<?= sanitize($aboutStripCfg['link_label']) ?>">
+                            <div class="form-text">پیوند به صفحهٔ رسمی «درباره ما» است.</div>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label" for="home-about-strip-tone">رنگ نوار</label>
+                            <select id="home-about-strip-tone" class="form-select" name="home_about_strip[tone]">
+                                <option value="midnight"<?= $aboutStripCfg['tone'] === 'midnight' ? ' selected' : '' ?>>سرمه‌ای عمیق با صورتی</option>
+                                <option value="blue"<?= $aboutStripCfg['tone'] === 'blue' ? ' selected' : '' ?>>آبی تیره</option>
+                                <option value="rose"<?= $aboutStripCfg['tone'] === 'rose' ? ' selected' : '' ?>>زرشکی و صورتی تیره</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p class="form-text mt-2 mb-0">این نوار سراسری، کم‌ارتفاع و مستقل از بنرهای تبلیغاتی است؛ متن آن در صفحهٔ اصلی به‌صورت امن نمایش داده می‌شود.</p>
+                </div>
+            </section>
+
             <section class="admin-card mb-4" aria-labelledby="admin-interactions-heading">
                 <div class="admin-card-header" id="admin-interactions-heading">تعامل اجتماعی: لایک و نظرات</div>
                 <div class="admin-card-body">
@@ -407,7 +461,7 @@ $sets = array_merge($sets, $formValues);
                                     </label>
                                     <div class="d-flex gap-2 mb-2">
                                       <label class="small flex-grow-1">ترتیب (کوچک‌تر، بالاتر)<input class="form-control form-control-sm" type="number" min="0" max="99" name="homepage_layout[<?= $sectionKey ?>][order]" value="<?= (int)$secCfg['order'] ?>"></label>
-                                      <label class="small flex-grow-1">تعداد آیتم<input class="form-control form-control-sm" type="number" min="1" max="24" name="homepage_layout[<?= $sectionKey ?>][limit]" value="<?= (int)$secCfg['limit'] ?>"></label>
+                                      <label class="small flex-grow-1">تعداد آیتم<input class="form-control form-control-sm" type="number" min="1" max="12" name="homepage_layout[<?= $sectionKey ?>][limit]" value="<?= (int)$secCfg['limit'] ?>"></label>
                                     </div>
                                     <?php if ($sectionKey !== 'feature'): ?>
                                     <label class="form-label small mb-1">حالت نمایش کارت‌ها
@@ -487,11 +541,25 @@ $sets = array_merge($sets, $formValues);
                                               <option value="0" <?= empty($secCfg['show_meta']) ? 'selected' : '' ?>>پنهان</option>
                                             </select>
                                           </div>
+                                          <div class="col-6">
+                                            <label class="form-label small mb-0">موضوعات مرتبط</label>
+                                            <select class="form-select form-select-sm" name="homepage_layout[<?= $sectionKey ?>][show_topics]">
+                                              <option value="1" <?= !empty($secCfg['show_topics']) ? 'selected' : '' ?>>نمایش</option>
+                                              <option value="0" <?= empty($secCfg['show_topics']) ? 'selected' : '' ?>>پنهان</option>
+                                            </select>
+                                          </div>
+                                          <div class="col-6">
+                                            <label class="form-label small mb-0">شمارنده‌ها</label>
+                                            <select class="form-select form-select-sm" name="homepage_layout[<?= $sectionKey ?>][show_counts]">
+                                              <option value="1" <?= !empty($secCfg['show_counts']) ? 'selected' : '' ?>>نمایش</option>
+                                              <option value="0" <?= empty($secCfg['show_counts']) ? 'selected' : '' ?>>پنهان</option>
+                                            </select>
+                                          </div>
                                         </div>
                                         <div class="mb-2">
                                           <label class="form-label small mb-0">حالت نمایش اختصاصی در موبایل</label>
                                           <select class="form-select form-select-sm" name="homepage_layout[<?= $sectionKey ?>][mobile_mode]">
-                                            <option value="inherit" <?= ($secCfg['mobile_mode'] ?? 'inherit') === 'inherit' ? 'selected' : '' ?>>هماهنگ با دسکتاپ</option>
+                                            <option value="same" <?= ($secCfg['mobile_mode'] ?? 'same') === 'same' ? 'selected' : '' ?>>هماهنگ با دسکتاپ</option>
                                             <?php foreach ($allHomeModes as $mVal => $mLbl): ?>
                                               <option value="<?= $mVal ?>" <?= ($secCfg['mobile_mode'] ?? 'inherit') === $mVal ? 'selected' : '' ?>><?= sanitize($mLbl) ?></option>
                                             <?php endforeach; ?>
