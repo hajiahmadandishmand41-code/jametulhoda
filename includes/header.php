@@ -231,7 +231,7 @@ unset($navRoute);
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#103d2e">
+<meta name="theme-color" content="#101d33">
 <meta name="plyr-sprite" content="<?= asset('vendor/plyr.svg') ?>">
 <?php
 /**
