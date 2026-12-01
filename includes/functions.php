@@ -2236,7 +2236,7 @@ function jhd_normalize_home_config(array $cfg): array {
         $out['layout'][$key] = [
             'title'          => mb_substr(trim(is_string($item['title'] ?? null) ? $item['title'] : $label), 0, 100) ?: $label,
             'order'          => max(0, min(99, (int)($item['order'] ?? array_search($key, array_keys($labels))))),
-            'limit'          => max(1, min(12, (int)($item['limit'] ?? 3))),
+            'limit'          => max(1, min(in_array($key, ['popular', 'latest'], true) ? 3 : 12, (int)($item['limit'] ?? 3))),
             'category'       => max(0, (int)($item['category'] ?? 0)),
             'topic_id'       => max(0, (int)($item['topic_id'] ?? 0)),
             'mode'           => in_array($itemMode, $allowedModes, true) ? $itemMode : 'auto',
