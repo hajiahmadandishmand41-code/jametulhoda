@@ -1209,7 +1209,7 @@ function getPosts(array $opts = []): array {
 }
 
 /**
- * Record every eligible public page view for a published post, speech or lesson.
+ * Record every eligible public page view for a published post, lesson, book or standalone audio/video item.
  *
  * Each real page GET increments the counter, including refreshes, repeat visits,
  * and visits by signed-in members or staff. Only bots and speculative preloads
