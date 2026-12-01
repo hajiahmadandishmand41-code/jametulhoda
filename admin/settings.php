@@ -392,7 +392,8 @@ $sets = array_merge($sets, $formValues);
                         <div class="col-12 col-sm-6">
                             <label class="form-label" for="home-about-strip-tone">رنگ نوار</label>
                             <select id="home-about-strip-tone" class="form-select" name="home_about_strip[tone]">
-                                <option value="midnight"<?= $aboutStripCfg['tone'] === 'midnight' ? ' selected' : '' ?>>سرمه‌ای عمیق با صورتی</option>
+                                <option value="green"<?= $aboutStripCfg['tone'] === 'green' ? ' selected' : '' ?>>سبز جنگلی (پیشنهادی)</option>
+                                <option value="midnight"<?= $aboutStripCfg['tone'] === 'midnight' ? ' selected' : '' ?>>سبز تیره و سرمه‌ای</option>
                                 <option value="blue"<?= $aboutStripCfg['tone'] === 'blue' ? ' selected' : '' ?>>آبی تیره</option>
                                 <option value="rose"<?= $aboutStripCfg['tone'] === 'rose' ? ' selected' : '' ?>>زرشکی و صورتی تیره</option>
                             </select>
