@@ -541,6 +541,7 @@ $sets = array_merge($sets, $formValues);
                                               <option value="0" <?= empty($secCfg['show_meta']) ? 'selected' : '' ?>>پنهان</option>
                                             </select>
                                           </div>
+                                          <?php if (in_array($sectionKey, ['popular', 'latest', 'news', 'announcements', 'writing', 'research'], true)): ?>
                                           <div class="col-6">
                                             <label class="form-label small mb-0">موضوعات مرتبط</label>
                                             <select class="form-select form-select-sm" name="homepage_layout[<?= $sectionKey ?>][show_topics]">
@@ -548,20 +549,23 @@ $sets = array_merge($sets, $formValues);
                                               <option value="0" <?= empty($secCfg['show_topics']) ? 'selected' : '' ?>>پنهان</option>
                                             </select>
                                           </div>
+                                          <?php endif; ?>
+                                          <?php if ($sectionKey === 'topics'): ?>
                                           <div class="col-6">
-                                            <label class="form-label small mb-0">شمارنده‌ها</label>
+                                            <label class="form-label small mb-0">شمارندهٔ مطالب مرتبط</label>
                                             <select class="form-select form-select-sm" name="homepage_layout[<?= $sectionKey ?>][show_counts]">
                                               <option value="1" <?= !empty($secCfg['show_counts']) ? 'selected' : '' ?>>نمایش</option>
                                               <option value="0" <?= empty($secCfg['show_counts']) ? 'selected' : '' ?>>پنهان</option>
                                             </select>
                                           </div>
+                                          <?php endif; ?>
                                         </div>
                                         <div class="mb-2">
                                           <label class="form-label small mb-0">حالت نمایش اختصاصی در موبایل</label>
                                           <select class="form-select form-select-sm" name="homepage_layout[<?= $sectionKey ?>][mobile_mode]">
                                             <option value="same" <?= ($secCfg['mobile_mode'] ?? 'same') === 'same' ? 'selected' : '' ?>>هماهنگ با دسکتاپ</option>
-                                            <?php foreach ($allHomeModes as $mVal => $mLbl): ?>
-                                              <option value="<?= $mVal ?>" <?= ($secCfg['mobile_mode'] ?? 'inherit') === $mVal ? 'selected' : '' ?>><?= sanitize($mLbl) ?></option>
+                                            <?php foreach (['compact' => 'چیدمان فشرده', 'list' => 'فهرست تک‌ستونی', 'slider' => 'اسلایدر افقی', 'minimal' => 'فقط عنوان و پیوند'] as $mVal => $mLbl): ?>
+                                              <option value="<?= $mVal ?>" <?= ($secCfg['mobile_mode'] ?? 'same') === $mVal ? 'selected' : '' ?>><?= sanitize($mLbl) ?></option>
                                             <?php endforeach; ?>
                                           </select>
                                         </div>
