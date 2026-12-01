@@ -24,7 +24,8 @@ try {
    const images=await page.locator('.jhd-card').evaluateAll(cards=>cards.map(c=>c.querySelectorAll('img').length));
    check(images.every(n=>n<=1),'one image per card');
    if(path==='/') {
-    check(await page.locator('.jhd-about').count()===0,'no introduction');
+    check(await page.locator('.jhd-about').count()===0,'no obsolete introduction');
+    check(await page.locator('.jhd-about-strip--green').count()===1,'forest green identity strip');
     for(const key of ['popular','latest']) check(await page.locator(`[data-home-section="${key}"] .jhd-card`).count()<=3,'max three '+key);
     if(width===1440) {
      for(const label of ['اخبار','مقالات']) check(await page.locator('.jhd-navbar-desktop').getByRole('link',{name:label,exact:true}).count()===1,'unique menu '+label);
@@ -45,6 +46,9 @@ try {
  check(await overlap.getAttribute('href')===target,'media and title links point to the same content');
  await overlap.click(); await page.waitForLoadState('networkidle');
  check(new URL(page.url()).pathname!=='/news','card title link navigates to actual content');
+ check(await page.locator('.jhd-article').count()===1,'article outer frame');
+ check(await page.locator('.jhd-article > .jhd-prose').count()===1,'article text is inside its own frame');
+ check(await page.locator('.jhd-reading-progress').count()===1,'reading progress appears on article pages');
  check(await page.locator('dialog[open],.jhd-lightbox.is-open').count()===0,'no unexpected popup');
  for(const link of await page.locator('.jhd-post-nav-wrap a, [aria-labelledby="related-heading"] a').evaluateAll(a=>[...new Set(a.map(x=>x.href))])) {
   const r=await context.request.get(link); check(r.status()===200,'related/neighbour destination '+link);
