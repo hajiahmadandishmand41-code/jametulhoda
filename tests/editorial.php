@@ -14,6 +14,11 @@ $db->exec(file_get_contents(__DIR__ . '/fixtures/schema.sqlite.sql'));
 $db->exec(file_get_contents(__DIR__ . '/fixtures/seed.sqlite.sql'));
 $db->exec("INSERT INTO posts(title,slug,post_type,status) VALUES ('Private test','private-test','article','draft')");
 $checks = 0;
+$themeCss = (string)file_get_contents(__DIR__ . '/../assets/css/modern-theme.css');
+verify(str_contains($themeCss, '.jhd-about-strip--green'), 'green homepage banner theme exists');
+verify(str_contains($themeCss, '.jhd-card--research') && str_contains($themeCss, '.jhd-card--book'), 'semantic multi-colour card families exist');
+verify(str_contains($themeCss, '.jhd-article > .jhd-prose'), 'article reading text has an explicit framed surface');
+verify(str_contains($themeCss, '.jhd-reading-progress__fill'), 'article reading progress style exists');
 function verify(bool $ok, string $label): void {
     global $checks;
     if (!$ok) { error_log('FAIL ' . $label); throw new RuntimeException('FAIL ' . $label); }
