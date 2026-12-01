@@ -27,6 +27,13 @@ require_once __DIR__ . '/interactions.php';
  * (the whole admin panel) keeps its own policy untouched.
  */
 header('Cache-Control: no-cache');
+// View-counted detail pages must reach PHP on every navigation; do not cache
+// their HTML at Vercel's shared edge, or repeat views never execute PHP.
+if (!empty($GLOBALS['JHD_DISABLE_PUBLIC_CACHE'])) {
+    header('Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0');
+    header('Vercel-CDN-Cache-Control: no-store');
+    header('CDN-Cache-Control: no-store');
+}
 if (!function_exists('jhd_register_public_cache_policy')) {
     function jhd_register_public_cache_policy(): void {
         static $registered = false;
