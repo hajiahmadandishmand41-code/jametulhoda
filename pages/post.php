@@ -187,6 +187,7 @@ if (!empty($featuredImagePaths[0])) {
 $postPageCfg = jhd_internal_page_config('post');
 $postMediaPref = jhd_get_featured_media_pref('post', (int)$post['id']);
 $resolvedPostMedia = jhd_resolve_featured_media($post, 'post');
+$GLOBALS['JHD_DISABLE_PUBLIC_CACHE'] = true;
 require_once __DIR__ . '/../includes/header.php';
 $interactionHtml = jhd_render_interactions([
         'type'  => 'post',

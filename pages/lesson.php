@@ -80,6 +80,7 @@ if($lesson['collection_title']){
 $breadcrumbs[]=['name'=>$lesson['title'],'url'=>canonicalUrl(lessonUrl($lesson))];
 $breadcrumbsJsonLd=breadcrumbsJsonLd($breadcrumbs);
 
+$GLOBALS['JHD_DISABLE_PUBLIC_CACHE'] = true;
 require_once __DIR__.'/../includes/header.php';
 $interactionHtml = jhd_render_interactions([
         'type'  => 'lesson',

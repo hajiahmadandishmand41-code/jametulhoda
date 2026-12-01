@@ -67,6 +67,7 @@ $speechCrumbs = [
     ['name' => (string)$post['title'], 'url' => canonicalUrl(speechUrl($post))],
 ];
 $breadcrumbsJsonLd = breadcrumbsJsonLd($speechCrumbs);
+$GLOBALS['JHD_DISABLE_PUBLIC_CACHE'] = true;
 require_once __DIR__ . '/../includes/header.php';
 $interactionHtml = jhd_render_interactions([
                   'type'  => 'post',
