@@ -84,7 +84,7 @@ check('/admin/dashboard is closed to anonymous visitors', [301, 302, 303, 307].i
 
 // ─── privacy-minimal browser visit registry ─────────────────────────────────
 const publicHome = await get('/');
-check('homepage loads the first-party visit collector', /visitor-tracking\\.js/.test(await publicHome.text()));
+check('homepage loads the first-party visit collector', /visitor-tracking\.js/.test(await publicHome.text()));
 const visitorPost = async (headers = {}) => fetch(base + '/api/visitor/ping', {
   method: 'POST',
   redirect: 'manual',
