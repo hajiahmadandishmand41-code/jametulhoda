@@ -95,7 +95,11 @@ const homeEntry = sitemapEntries.find((entry) => {
   return match && decodeXml(match[1].trim()) === homeLoc;
 });
 const homeLastmod = homeEntry?.match(/<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/)?.[1] || '';
-const contentLastmods = sitemapEntries.flatMap((entry) => [...entry.matchAll(/<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/g)].map((m) => m[1]));
+const contentEntries = sitemapEntries.filter((entry) => {
+  const match = entry.match(/<loc>([^<]+)<\/loc>/);
+  return !match || decodeXml(match[1].trim()) !== homeLoc;
+});
+const contentLastmods = contentEntries.flatMap((entry) => [...entry.matchAll(/<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/g)].map((m) => m[1]));
 const newestLastmod = contentLastmods.sort().at(-1) || '';
 record('homepage is included in the sitemap', Boolean(homeEntry), homeLoc);
 record('homepage lastmod matches the newest persisted content date', newestLastmod ? homeLastmod === newestLastmod : !homeLastmod, homeLastmod || '(no persisted content dates)');
