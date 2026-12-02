@@ -19,6 +19,10 @@ verify(str_contains($themeCss, '.jhd-about-strip--green'), 'green homepage banne
 verify(str_contains($themeCss, '.jhd-card--research') && str_contains($themeCss, '.jhd-card--book'), 'semantic multi-colour card families exist');
 verify(str_contains($themeCss, '.jhd-article > .jhd-prose'), 'article reading text has an explicit framed surface');
 verify(str_contains($themeCss, '.jhd-reading-progress__fill'), 'article reading progress style exists');
+$headerMarkup = (string)file_get_contents(__DIR__ . '/../includes/header.php');
+verify(str_contains($themeCss, 'body.jhd-public-site .jhd-header-row > #menuToggle'), 'mobile hamburger is anchored at the left edge');
+verify(str_contains($themeCss, 'inset-inline-end: 0') && str_contains($themeCss, 'transform: translateX(-100%)'), 'RTL drawer opens from the left edge');
+verify(str_contains($headerMarkup, 'visitor-tracking.js') && str_contains($headerMarkup, 'api/visitor/ping'), 'public pages load the visit tracking endpoint');
 function verify(bool $ok, string $label): void {
     global $checks;
     if (!$ok) { error_log('FAIL ' . $label); throw new RuntimeException('FAIL ' . $label); }

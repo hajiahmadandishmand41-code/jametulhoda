@@ -117,7 +117,7 @@ require_once $jhdLoginRoot . '/includes/header.php';
 
                 <div class="jhd-login-row">
                     <label class="jhd-check jhd-remember">
-                        <input type="checkbox" name="remember" value="1">
+                        <input type="checkbox" name="remember" value="1" checked>
                         <span>مرا به خاطر بسپار</span>
                     </label>
                     <a class="jhd-login-help" href="<?= url('contact') ?>">

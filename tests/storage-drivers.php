@@ -42,7 +42,32 @@ $restore = static function () use ($original): void {
     }
 };
 
-// ── 1. Driver resolution ────────────────────────────────────────────────────
+// ── 1. Delayed Supabase object visibility ────────────────────────────────────
+$retryResponses = [
+    ['ok'=>false,'status'=>404,'error'=>'not visible yet'],
+    ['ok'=>false,'status'=>503,'error'=>'temporary Storage response'],
+    ['ok'=>true,'status'=>200,'size'=>123,'mime'=>'video/mp4'],
+];
+$retryCalls = 0; $retryDelays = [];
+$retried = supabaseStorageObjectInfoWithRetry(
+    'staging/retry-test.mp4',
+    static function (int $delay) use (&$retryDelays): void { $retryDelays[] = $delay; },
+    static function (string $key) use (&$retryResponses, &$retryCalls): array {
+        $retryCalls++;
+        return array_shift($retryResponses) ?? ['ok'=>false,'status'=>500,'error'=>'unexpected lookup'];
+    }
+);
+verifyStorage(!empty($retried['ok']) && $retried['status'] === 200, 'a temporarily invisible upload is accepted once metadata appears');
+verifyStorage($retryCalls === 3 && $retryDelays === [250000, 600000], 'the visibility check retries with bounded backoff');
+$permanentCalls = 0; $permanentDelays = [];
+$permanent = supabaseStorageObjectInfoWithRetry(
+    'staging/forbidden.mp4',
+    static function (int $delay) use (&$permanentDelays): void { $permanentDelays[] = $delay; },
+    static function (string $key) use (&$permanentCalls): array { $permanentCalls++; return ['ok'=>false,'status'=>403,'error'=>'forbidden']; }
+);
+verifyStorage(empty($permanent['ok']) && $permanentCalls === 1 && $permanentDelays === [], 'permission failures do not waste time on retries');
+
+// ── 2. Driver resolution ────────────────────────────────────────────────────
 $restore(); putenv('UPLOAD_STORAGE=local'); putenv('VERCEL');
 verifyStorage(storageDriver() === 'local', 'local storage stays local off-Vercel');
 

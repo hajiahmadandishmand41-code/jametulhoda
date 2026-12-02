@@ -161,7 +161,9 @@ function jhd_session_user(bool $refresh = false): ?array {
     $cache = false;
     $id = (int)($_SESSION['uid'] ?? 0);
     if ($id < 1) return null;
-    if (($_SESSION['last_activity'] ?? 0) < time() - SESSION_LIFETIME) {
+    $remember = !empty($_SESSION['remember']);
+    $idleLimit = $remember ? 30 * 24 * 3600 : SESSION_LIFETIME;
+    if (($_SESSION['last_activity'] ?? 0) < time() - $idleLimit) {
         jhd_clear_identity_session();
         return null;
     }
@@ -185,6 +187,16 @@ function jhd_session_user(bool $refresh = false): ?array {
     }
     $user = jhd_user_public($row);
     $_SESSION['last_activity'] = time();
+    if ($remember) {
+        $cookiePath = (defined('BASE_PATH') && BASE_PATH !== '') ? BASE_PATH . '/' : '/';
+        setcookie(session_name(), session_id(), [
+            'expires' => time() + 30 * 24 * 3600,
+            'path' => $cookiePath,
+            'secure' => sessionCookieSecure(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
     $_SESSION['role'] = $user['role'];
     $_SESSION['uname'] = $user['full_name'] !== '' ? $user['full_name'] : ($user['username'] !== '' ? $user['username'] : $user['phone']);
     $_SESSION['uemail'] = $user['email'];
@@ -206,7 +218,7 @@ function jhd_clear_identity_session(): void {
     foreach (['uid', 'role', 'uname', 'uemail', 'uavatar', 'auth_version', 'last_activity', 'must_change_password',
               'admin_id', 'admin_user', 'admin_name', 'admin_role',
               'member_id', 'member_name', 'member_auth_version', 'last_member_activity',
-              'login_attempts', 'login_lock_until'] as $key) {
+              'login_attempts', 'login_lock_until', 'remember'] as $key) {
         unset($_SESSION[$key]);
     }
 }

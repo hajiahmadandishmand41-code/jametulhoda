@@ -48,7 +48,11 @@ if (!function_exists('jhd_register_public_cache_policy')) {
             // A session was materialised, or a cookie is being issued/was sent:
             // the response is visitor-specific and must not enter a shared cache.
             if (session_status() === PHP_SESSION_ACTIVE) return;
-            if (!empty($_COOKIE)) return;
+            // The pseudonymous visitor ID is used only by the tracking POST;
+            // it never changes public HTML and must not disable shared page caching.
+            $cacheRelevantCookies = $_COOKIE;
+            unset($cacheRelevantCookies['jhd_vid']);
+            if (!empty($cacheRelevantCookies)) return;
             $current = '';
             foreach (headers_list() as $line) {
                 if (stripos($line, 'Set-Cookie:') === 0) return;
@@ -359,6 +363,7 @@ if (!$noindexSeo) {
 <link rel="stylesheet" href="<?= asset('css/modern-theme.css') ?>">
 <script src="<?= asset('js/interface.js') ?>" defer></script>
 <script src="<?= asset('js/reading-progress.js') ?>" defer></script>
+<script src="<?= asset('js/visitor-tracking.js') ?>" data-jhd-visitor-tracking data-endpoint="<?= sanitize(url('api/visitor/ping')) ?>" defer></script>
 </head>
 <body class="jhd-public-site<?= !empty($authNoindex) ? ' jhd-login-site' : '' ?>">
 <a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
@@ -406,8 +411,8 @@ if (!$noindexSeo) {
             <a class="jhd-icon-btn d-md-none" href="<?= $isMemberLoggedIn ? accountUrl() : loginUrl() ?>" aria-label="حساب کاربری"><i class="bi bi-person-circle"></i></a>
             <?php endif; ?>
 
-            <button type="button" id="menuToggle" class="jhd-icon-btn d-lg-none" aria-label="باز کردن منو" aria-expanded="false" aria-controls="siteDrawer"><i class="bi bi-list"></i></button>
         </div>
+        <button type="button" id="menuToggle" class="jhd-icon-btn d-lg-none" aria-label="باز کردن منو" aria-expanded="false" aria-controls="siteDrawer"><i class="bi bi-list" aria-hidden="true"></i></button>
     </div>
 
     <!--

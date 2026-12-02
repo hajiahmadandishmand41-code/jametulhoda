@@ -46,12 +46,16 @@ final class DatabaseSessionHandler implements SessionHandlerInterface, SessionUp
     }
     public function write(string $id, string $data): bool {
         $payload = base64_encode($data);
+        $remember = !empty($_SESSION['remember']);
+        $amount = $remember ? 30 : 2;
+        $unit = $remember ? 'days' : 'hours';
         if (databaseDriver() === 'mysql') {
-            // MySQL/MariaDB upsert; VALUES() refers to the row being inserted.
-            $s = $this->connection()->prepare("INSERT INTO app_sessions (id,data,expires_at) VALUES (?,?,NOW()+INTERVAL 2 HOUR) ON DUPLICATE KEY UPDATE data=VALUES(data), expires_at=VALUES(expires_at)");
+            // MySQL/MariaDB upsert; the persistent-login choice is stored in the session itself.
+            $mysqlUnit = $remember ? 'DAY' : 'HOUR';
+            $s = $this->connection()->prepare("INSERT INTO app_sessions (id,data,expires_at) VALUES (?,?,NOW()+INTERVAL $amount $mysqlUnit) ON DUPLICATE KEY UPDATE data=VALUES(data), expires_at=VALUES(expires_at)");
             return $s->execute([$id, $payload]);
         }
-        $expiry = $this->expiryExpr('2', 'hours');
+        $expiry = $this->expiryExpr((string)$amount, $unit);
         $s = $this->connection()->prepare("INSERT INTO app_sessions (id,data,expires_at) VALUES (?, ?, $expiry) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data, expires_at=EXCLUDED.expires_at");
         return $s->execute([$id, $payload]);
     }

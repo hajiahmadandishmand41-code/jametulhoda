@@ -80,6 +80,7 @@ define('SITE_URL',    env_value('SITE_URL', env_value('VERCEL') ? 'https://jamet
 define('SITE_EMAIL',  env_value('SITE_EMAIL', 'hajiahmads299@gmail.com'));
 define('SITE_PHONE',  env_value('SITE_PHONE', '0798228441'));
 define('SITE_ADDRESS',env_value('SITE_ADDRESS', 'کابل، افغانستان'));
+define('SITE_MAP_URL', env_value('SITE_MAP_URL', 'https://maps.app.goo.gl/S4h5qAetMdaVDEA48'));
 
 // Upload
 define('UPLOAD_STORAGE', env_value('UPLOAD_STORAGE', 'local'));

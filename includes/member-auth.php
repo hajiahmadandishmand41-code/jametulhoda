@@ -132,7 +132,7 @@ function registerMember(array $data): array {
 
     $user = jhd_user_by_id((int)$created['id']);
     if ($user !== null) {
-        jhd_establish_session($user, false);
+        jhd_establish_session($user, true);
     }
     return ['ok' => true, 'id' => (int)$created['id']];
 }

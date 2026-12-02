@@ -320,15 +320,35 @@ function supabaseStorageDeleteObject(string $key): bool {
 
 function supabaseStorageObjectInfo(string $key): array {
     $safe = storageKey($key);
-    if ($safe === '') return ['ok'=>false,'error'=>'Invalid key.'];
+    if ($safe === '') return ['ok'=>false,'status'=>400,'error'=>'Invalid key.'];
     [$status, $body, $error] = supabaseStorageRequest(
         'GET',
         'object/info/' . rawurlencode(supabaseStorageBucket()) . '/' . implode('/', array_map('rawurlencode', explode('/', $safe)))
     );
-    if ($status !== 200) return ['ok'=>false,'error'=>'Supabase object lookup failed (HTTP '.$status.').'.($error!==''?' '.$error:'')];
+    if ($status !== 200) return ['ok'=>false,'status'=>$status,'error'=>'Supabase object lookup failed (HTTP '.$status.').'.($error!==''?' '.$error:'')];
     $data = json_decode($body, true);
-    if (!is_array($data)) return ['ok'=>false,'error'=>'Invalid Supabase object metadata.'];
-    return supabaseNormalizeObjectInfo($data);
+    if (!is_array($data)) return ['ok'=>false,'status'=>200,'error'=>'Invalid Supabase object metadata.'];
+    $info = supabaseNormalizeObjectInfo($data);
+    $info['status'] = 200;
+    return $info;
+}
+
+/** Retry only transient object-visibility and transport failures after a signed upload. */
+function supabaseStorageObjectInfoWithRetry(string $key, ?callable $sleep = null, ?callable $lookup = null): array {
+    $lookup ??= static fn(string $objectKey): array => supabaseStorageObjectInfo($objectKey);
+    $delays = [0, 250000, 600000, 1000000];
+    $last = ['ok'=>false,'status'=>0,'error'=>'Supabase object lookup did not complete.'];
+    foreach ($delays as $delay) {
+        if ($delay > 0) {
+            if ($sleep !== null) $sleep($delay);
+            else usleep($delay);
+        }
+        $last = $lookup($key);
+        if (!empty($last['ok'])) return $last;
+        $status = (int)($last['status'] ?? 0);
+        if (!in_array($status, [0, 404, 500, 502, 503, 504], true)) return $last;
+    }
+    return $last;
 }
 
 /** REST uses snake_case; the JS SDK's info() camelizes it for its callers. */

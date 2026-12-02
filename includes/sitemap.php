@@ -179,6 +179,22 @@ function jhd_sitemap_entries(PDO $db): array {
     $mediaCounts['video'] += (int)$db->query("SELECT COUNT(*) FROM posts WHERE status='published' AND COALESCE(featured_video,'')<>''")->fetchColumn();
     if ($mediaCounts['video']) $add(url('media')); // /videos is the identical default-video archive.
     if ($mediaCounts['audio']) $add(url('audios'));
+
+    // The homepage is refreshed as the public catalogue changes. Its lastmod
+    // is derived only from validated persisted content dates already present
+    // in the sitemap; never emit the current date as a fabricated timestamp.
+    $latestContentDate = null;
+    foreach ($entries as $entry) {
+        $date = $entry['lastmod'] ?? null;
+        if (is_string($date) && preg_match('~^\\d{4}-\\d{2}-\\d{2}$~D', $date)
+            && ($latestContentDate === null || $date > $latestContentDate)) {
+            $latestContentDate = $date;
+        }
+    }
+    $homeLoc = jhd_sitemap_url(url(''), $origin);
+    if ($latestContentDate !== null && isset($entries[$homeLoc])) {
+        $entries[$homeLoc]['lastmod'] = $latestContentDate;
+    }
     return array_values($entries);
 }
 

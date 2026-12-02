@@ -245,9 +245,11 @@ const staff = await newClient();
     check('K anonymous dashboard redirects to login with return URL', anon.status() === 302 && (anon.headers()['location'] || '').includes('redirect='), anon.headers()['location'] || '');
 
     const { csrf } = await csrfFrom(guest, loginUrl);
-    const login = await guest.post(loginUrl, { form: { csrf_token: csrf, identifier: staffName, password: staffPass2 } });
+    const login = await guest.post(loginUrl, { form: { csrf_token: csrf, identifier: staffName, password: staffPass2, remember: '1' } });
     const cookie = login.headers()['set-cookie'] || '';
-    check('X session cookie is HttpOnly', /HttpOnly/i.test(cookie), cookie.split(';')[0]);
+    check('X session cookie is HttpOnly', /HttpOnly/i.test(String(cookie)), String(cookie).split(';')[0]);
+    const cookieExpiry = Date.parse((String(cookie).match(/Expires=([^;]+)/i) || [])[1] || '');
+    check('X remember-me cookie remains valid for at least 29 days', Number.isFinite(cookieExpiry) && cookieExpiry >= Date.now() + 29 * 24 * 60 * 60 * 1000, String(cookie).split(';')[0]);
     check('X session id is long and random', /=\s*([a-f0-9]{26,})/i.test(cookie), '');
     check('X login rotates the session id', !cookie.includes(csrf || '__no_csrf__'), '');
     const noCsrf = await guest.post('/admin/profile', { form: { action: 'password', current_password: staffPass2, new_password: 'Hijacked!12345', confirm_password: 'Hijacked!12345' } });

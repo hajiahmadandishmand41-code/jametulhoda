@@ -88,6 +88,22 @@ record('/sitemap.xml is XML', (sitemap.headers.get('content-type') || '').includ
 const locs = [...sitemap.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => decodeXml(m[1].trim()));
 record('/sitemap.xml has URLs', locs.length > 0, `${locs.length} URLs`);
 record('/sitemap.xml has no duplicates', new Set(locs).size === locs.length, `${new Set(locs).size} unique`);
+const sitemapEntries = [...sitemap.text.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((m) => m[1]);
+const homeLoc = abs('/');
+const homeEntry = sitemapEntries.find((entry) => {
+  const match = entry.match(/<loc>([^<]+)<\/loc>/);
+  return match && decodeXml(match[1].trim()) === homeLoc;
+});
+const homeLastmod = homeEntry?.match(/<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/)?.[1] || '';
+const contentEntries = sitemapEntries.filter((entry) => {
+  const match = entry.match(/<loc>([^<]+)<\/loc>/);
+  return !match || decodeXml(match[1].trim()) !== homeLoc;
+});
+const contentLastmods = contentEntries.flatMap((entry) => [...entry.matchAll(/<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/g)].map((m) => m[1]));
+const newestLastmod = contentLastmods.sort().at(-1) || '';
+record('homepage is included in the sitemap', Boolean(homeEntry), homeLoc);
+record('homepage lastmod matches the newest persisted content date', newestLastmod ? homeLastmod === newestLastmod : !homeLastmod, homeLastmod || '(no persisted content dates)');
+record('robots and sitemap use the configured site origin', (robots.text.match(/Sitemap:\s*(\S+)/i) || [])[1] === abs('/sitemap.xml'), (robots.text.match(/Sitemap:.*/i) || [''])[0].trim());
 
 // Query URLs are canonical on hosts without rewrite support. Detect that mode
 // from an actual rendered canonical, then permit only the site's explicit

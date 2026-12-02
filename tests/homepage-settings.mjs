@@ -41,6 +41,19 @@ async function save(params) {
 let home=await get('/');
 check(home.response.status===200 && !home.body.includes('class="jhd-about"') && !home.body.includes('معرفی مدرسه'),'no obsolete homepage introduction');
 check(home.body.includes('jhd-about-strip--green'),'compact homepage identity strip defaults to forest green');
+const visitBody=new URLSearchParams({path:'/news'}).toString();
+const visitOrigin=new URL(base).origin;
+const firstVisit=await get('/api/visitor/ping',{method:'POST',headers:{'Origin':visitOrigin,'Sec-Fetch-Site':'same-origin','Content-Type':'application/x-www-form-urlencoded'},body:visitBody});
+check(firstVisit.response.status===200 && firstVisit.body.includes('"ok":true'),'anonymous browser visit is stored');
+const visitorId=jar.get('jhd_vid')||'';
+check(/^[a-f0-9]{64}$/.test(visitorId),'browser receives a random 256-bit visitor identifier');
+const secondVisit=await get('/api/visitor/ping',{method:'POST',headers:{'Origin':visitOrigin,'Sec-Fetch-Site':'same-origin','Content-Type':'application/x-www-form-urlencoded'},body:visitBody});
+check(secondVisit.response.status===200 && jar.get('jhd_vid')===visitorId,'repeat page visit increments the same browser record without rotating its ID');
+const foreignOrigin=await get('/api/visitor/ping',{method:'POST',headers:{'Origin':'https://untrusted.invalid','Sec-Fetch-Site':'cross-site','Content-Type':'application/x-www-form-urlencoded'},body:visitBody});
+check(foreignOrigin.response.status===403,'cross-origin visitor recording is rejected');
+const malformedPath=await get('/api/visitor/ping',{method:'POST',headers:{'Origin':visitOrigin,'Sec-Fetch-Site':'same-origin','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({path:'//untrusted.invalid'}).toString()});
+check(malformedPath.response.status===400,'protocol-relative visitor paths are rejected');
+
 for(const key of ['latest','popular']) {
   const section=home.body.match(new RegExp(`<section[^>]*data-home-section="${key}"[\\s\\S]*?<\\/section>`))?.[0]||'';
   check((section.match(/<article\b/g)||[]).length<=3,'max three '+key);
@@ -54,8 +67,12 @@ for(const archive of ['news','articles']) {
   check(r.response.status===200 && r.body.includes('name="cat"') && r.body.includes('name="sort"'),'search/category/sort '+archive);
 }
 let r=await get('/login');
-r=await get('/login',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({csrf_token:csrf(r.body),identifier:process.env.ADMIN_USER||'admin',password:process.env.ADMIN_PASSWORD||'TestAdmin123!@#'})});
+r=await get('/login',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({csrf_token:csrf(r.body),identifier:process.env.ADMIN_USER||'admin',password:process.env.ADMIN_PASSWORD||'TestAdmin123!@#',remember:'1'})});
 check(r.response.status===303,'admin login required and succeeds');
+const rememberCookies=r.response.headers.getSetCookie().filter(value=>value.startsWith('jamiat_session='));
+const rememberExpiries=rememberCookies.map(value=>Date.parse((value.match(/Expires=([^;]+)/i)||[])[1]||'')).filter(Number.isFinite);
+const rememberExpiry=rememberExpiries.length?Math.max(...rememberExpiries):NaN;
+check(Number.isFinite(rememberExpiry)&&rememberExpiry>=Date.now()+29*24*60*60*1000,'remember-me database session cookie persists for 30 days');
 const originalPage=await get('/admin/settings');
 const original=formValues(originalPage.body);
 check(originalPage.body.includes('name="homepage_layout[news][show_topics]"') && originalPage.body.includes('name="homepage_layout[topics][show_counts]"') && !originalPage.body.includes('name="homepage_layout[news][show_counts]"') && !originalPage.body.includes('name="homepage_layout[books][show_topics]"'),'admin only exposes supported card component controls');
@@ -70,6 +87,7 @@ modified.set('homepage_layout[latest][limit]','99'); // the latest feed is cappe
 modified.set('homepage_layout[news][category]','5');
 modified.set('homepage_layout[news][show_topics]','1');
 modified.set('homepage_layout[topics][show_counts]','0');
+modified.set('map_url','https://maps.app.goo.gl/S4h5qAetMdaVDEA48');
 modified.set('home_about_strip_present','1');
 modified.set('home_about_strip[enabled]','1');
 modified.set('home_about_strip[title]','نوار معرفی آزمایشی');
@@ -86,6 +104,11 @@ try {
   check(reloaded.get('homepage_layout[news][title]')==='خبرهای منتخب آزمون' && reloaded.get('homepage_layout[news][category]')==='5','title/category persisted after reload');
   check(reloaded.get('homepage_layout[latest][limit]')==='3','latest feed count is clamped to three');
   check(reloaded.get('homepage_layout[news][show_topics]')==='1' && reloaded.get('homepage_layout[topics][show_counts]')==='0','relevant card topics/counts settings persisted');
+  check(reloaded.get('map_url')==='https://maps.app.goo.gl/S4h5qAetMdaVDEA48','school map URL is editable and persisted in site settings');
+  const about=await get('/about');
+  check(about.body.includes('https://maps.app.goo.gl/S4h5qAetMdaVDEA48') && about.body.includes('مشاهدهٔ موقعیت مدرسه روی نقشه'),'about page uses the saved school map URL');
+  const contact=await get('/contact');
+  check(contact.body.includes('https://maps.app.goo.gl/S4h5qAetMdaVDEA48') && contact.body.includes('مسیریابی با گوگل‌مپ'),'contact page uses the saved school map URL');
   const mobileSelect=originalPage.body.match(/<select[^>]*name="homepage_layout\[news\]\[mobile_mode\]"[^>]*>[\s\S]*?<\/select>/)?.[0]||'';
   const mobileOptions=[...mobileSelect.matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]);
   assert.deepEqual(mobileOptions,['same','compact','list','slider','minimal'],'mobile display options match server-supported modes');

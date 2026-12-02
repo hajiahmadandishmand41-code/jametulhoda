@@ -14,6 +14,7 @@ $aboutEmailHref = filter_var($aboutEmail, FILTER_VALIDATE_EMAIL) ? $aboutEmail :
 $aboutTelegram = safeExternalUrl(getSetting('social_telegram'));
 $aboutYoutube = safeExternalUrl(getSetting('social_youtube'));
 $aboutInstagram = safeExternalUrl(getSetting('social_instagram'));
+$aboutMapUrl = safeExternalUrl((string)getSetting('map_url', SITE_MAP_URL));
 ?>
 <div class="breadcrumb-bar">
     <div class="container">
@@ -107,6 +108,7 @@ $aboutInstagram = safeExternalUrl(getSetting('social_instagram'));
                         <h2 class="about-card-title"><i class="bi bi-geo-alt-fill ms-2 text-gold" aria-hidden="true"></i>اطلاعات تماس</h2>
                         <ul class="contact-info-list">
                             <li><i class="bi bi-geo-alt text-primary"></i><span><?= sanitize(getSetting('address', SITE_ADDRESS)) ?></span></li>
+                            <?php if ($aboutMapUrl !== ''): ?><li><i class="bi bi-map text-primary"></i><a href="<?= sanitize($aboutMapUrl) ?>" target="_blank" rel="noopener noreferrer">مشاهدهٔ موقعیت مدرسه روی نقشه</a></li><?php endif; ?>
                             <li><i class="bi bi-telephone text-primary"></i><?php if ($aboutPhoneHref !== ''): ?><a href="tel:<?= sanitize($aboutPhoneHref) ?>" dir="ltr"><?= sanitize($aboutPhone) ?></a><?php else: ?><span><?= sanitize($aboutPhone) ?></span><?php endif; ?></li>
                             <li><i class="bi bi-envelope text-primary"></i><?php if ($aboutEmailHref !== ''): ?><a href="mailto:<?= sanitize($aboutEmailHref) ?>" dir="ltr"><?= sanitize($aboutEmail) ?></a><?php else: ?><span><?= sanitize($aboutEmail) ?></span><?php endif; ?></li>
                         </ul>
