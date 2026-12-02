@@ -23,6 +23,19 @@ try {
    check(await page.locator('.jhd-card-gallery').count()===0,'no card mosaic');
    const images=await page.locator('.jhd-card').evaluateAll(cards=>cards.map(c=>c.querySelectorAll('img').length));
    check(images.every(n=>n<=1),'one image per card');
+   if(path==='/' && width===360) {
+    const menu=page.locator('#menuToggle');
+    const menuBox=await menu.boundingBox();
+    check(Boolean(menuBox && menuBox.x<=14),'mobile hamburger is on the physical left edge');
+    await menu.click();
+    await page.waitForFunction(()=>{
+     const drawer=document.getElementById('siteDrawer');
+     const rect=drawer?.getBoundingClientRect();
+     return drawer?.classList.contains('open') && rect && Math.abs(rect.left)<3;
+    });
+    check(true,'RTL mobile drawer opens from the physical left edge');
+    await page.locator('#drawerClose').click();
+   }
    if(path==='/') {
     check(await page.locator('.jhd-about').count()===0,'no obsolete introduction');
     check(await page.locator('.jhd-about-strip--green').count()===1,'forest green identity strip');
