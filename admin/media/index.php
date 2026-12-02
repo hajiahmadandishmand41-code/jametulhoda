@@ -39,8 +39,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (!empty($_POST['jhd_direct']['image
             if ($result) $uploaded++;
             else $failed++;
         }
-        if ($uploaded > 0) $success = $uploaded . ' تصویر با موفقیت آپلود شد.' . ($failed > 0 ? " ($failed فایل خطا)" : '');
-        elseif ($failed > 0) $error = 'همه فایل‌ها با خطا مواجه شدند. فرمت یا حجم مجاز نیست.';
+        if ($uploaded > 0) $success = $uploaded . ' فایل با موفقیت آپلود شد.' . ($failed > 0 ? " ($failed فایل خطا)" : '');
+        elseif ($failed > 0) $error = 'ذخیرهٔ فایل‌ها انجام نشد؛ نوع، حجم یا اتصال Storage را بررسی کنید.';
     }
 }
 
