@@ -507,3 +507,16 @@ CREATE INDEX IF NOT EXISTS content_comments_user ON content_comments(user_id, cr
 -- RLS: دسترسی از طریق PostgREST/کلید عمومی مسدود است؛ برنامه با نقش سرور
 -- (owner) به جدول دسترسی دارد، همان الگوی content_view_receipts.
 ALTER TABLE content_comments ENABLE ROW LEVEL SECURITY;
+
+-- Pseudonymous browser registry: no raw IP, user-agent or browser token is stored.
+-- Direct PostgREST access is blocked; the server-side application owns this table.
+CREATE TABLE IF NOT EXISTS public.site_visitors (
+  visitor_hash CHAR(64) PRIMARY KEY,
+  user_id INTEGER NULL REFERENCES public.users(id) ON DELETE SET NULL,
+  first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  visit_count BIGINT NOT NULL DEFAULT 1 CHECK (visit_count >= 1),
+  last_path VARCHAR(255) NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS site_visitors_last_seen_idx ON public.site_visitors(last_seen DESC);
+ALTER TABLE public.site_visitors ENABLE ROW LEVEL SECURITY;
