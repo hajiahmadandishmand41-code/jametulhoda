@@ -367,7 +367,7 @@ function supabaseStorageMoveObject(string $sourceKey, string $destinationKey): b
 
 function adoptDirectUpload(string $stagingReference, string $kind, string $folder, string $originalName = ''): string {
     $staging = storageKey($stagingReference);
-    if ($staging === '' || !str_starts_with($staging, 'staging/') || !in_array($kind, ['image','audio','video','pdf','word'], true)) return '';
+    if ($staging === '' || !str_starts_with($staging, 'staging/') || !in_array($kind, ['image','audio','video','pdf','word','file'], true)) return '';
     if (!storageFolderIsAllowed($folder)) return '';
     $claim = $_SESSION['direct_uploads'][$staging] ?? null;
     if (!is_array($claim) || ($claim['expires'] ?? 0) < time()
@@ -386,25 +386,23 @@ function adoptDirectUpload(string $stagingReference, string $kind, string $folde
     $info = supabaseStorageObjectInfo($staging);
     if (empty($info['ok']) || (int)$info['size'] !== (int)$claim['size']) return '';
 
-    $ext = strtolower(pathinfo($staging, PATHINFO_EXTENSION));
-    $allowed = [
-        'image'=>['jpg','jpeg','png','gif','webp'],
-        'audio'=>['mp3','ogg','wav','m4a'],
-        'video'=>['mp4','webm','mov','mkv'],
-        'pdf'=>['pdf'],
-        'word'=>['doc','docx'],
-    ];
-    if (!in_array($ext, $allowed[$kind], true)) return '';
+    $descriptor = storageDirectUploadDescriptor($staging);
+    if (($descriptor['kind'] ?? '') !== $kind) return '';
+    $ext = (string)$descriptor['extension'];
     $mime = (string)($info['mime'] ?? '');
-    $mimeAllowed = [
-        'image'=>['image/jpeg','image/png','image/gif','image/webp'],
-        'audio'=>['audio/mpeg','audio/ogg','audio/wav','audio/x-wav','audio/mp4','audio/x-m4a'],
-        'video'=>['video/mp4','video/webm','video/ogg','video/quicktime','video/x-matroska'],
-        'pdf'=>['application/pdf'],
-        'word'=>['application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-    ];
-    if ($mime === '') return '';
-    if (!in_array($mime, $mimeAllowed[$kind], true)) return '';
+    if ($kind === 'file') {
+        // Unknown formats must remain inert downloads, never browser-rendered HTML/SVG.
+        if ($mime !== 'application/octet-stream') return '';
+    } else {
+        $mimeAllowed = [
+            'image'=>['image/jpeg','image/png','image/gif','image/webp'],
+            'audio'=>['audio/mpeg','audio/ogg','audio/wav','audio/x-wav','audio/mp4','audio/x-m4a'],
+            'video'=>['video/mp4','video/webm','video/ogg','video/quicktime','video/x-matroska'],
+            'pdf'=>['application/pdf'],
+            'word'=>['application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+        ];
+        if ($mime === '' || !in_array($mime, $mimeAllowed[$kind], true)) return '';
+    }
 
     $finalKey = $folder . '/' . bin2hex(random_bytes(20)) . '.' . $ext;
     $url = storageUrl($finalKey);
@@ -616,7 +614,7 @@ function blobPutObject(string $key, string $path, string $mime, string $kind): s
     $url = is_array($decoded) ? (string)($decoded['url'] ?? '') : '';
     if ($url === '' && $body !== '' && preg_match('~^https?://~', $body) === 1) $url = $body;
     if (!storageUrlSchemeAllowed($url)) return '';
-    if (in_array($kind, ['pdf', 'word'], true)) {
+    if (in_array($kind, ['pdf', 'word', 'file'], true)) {
         // Documents are offered as downloads; the token URL adds ?download=1.
         return $url;
     }
@@ -787,7 +785,38 @@ function storageClient(): \Aws\S3\S3Client {
         'http'=>['connect_timeout'=>10, 'timeout'=>60],
     ]);
 }
-function validateUpload(string $path, string $kind): ?array {
+/**
+ * Classify known media extensions, while treating every other extension as a
+ * safe downloadable attachment. The browser's MIME value is never trusted.
+ */
+function storageDirectUploadDescriptor(string $name): array {
+    $extension = strtolower((string)pathinfo(trim($name), PATHINFO_EXTENSION));
+    if ($extension === '' || strlen($extension) > 16 || !preg_match('/^[a-z0-9]+$/D', $extension)) $extension = 'bin';
+    $known = [
+        'jpg'=>['kind'=>'image','mime'=>'image/jpeg'], 'jpeg'=>['kind'=>'image','mime'=>'image/jpeg'],
+        'png'=>['kind'=>'image','mime'=>'image/png'], 'gif'=>['kind'=>'image','mime'=>'image/gif'],
+        'webp'=>['kind'=>'image','mime'=>'image/webp'],
+        'mp3'=>['kind'=>'audio','mime'=>'audio/mpeg'], 'ogg'=>['kind'=>'audio','mime'=>'audio/ogg'],
+        'wav'=>['kind'=>'audio','mime'=>'audio/wav'], 'm4a'=>['kind'=>'audio','mime'=>'audio/mp4'],
+        'mp4'=>['kind'=>'video','mime'=>'video/mp4'], 'webm'=>['kind'=>'video','mime'=>'video/webm'],
+        'mov'=>['kind'=>'video','mime'=>'video/quicktime'], 'mkv'=>['kind'=>'video','mime'=>'video/x-matroska'],
+        'pdf'=>['kind'=>'pdf','mime'=>'application/pdf'],
+        'doc'=>['kind'=>'word','mime'=>'application/msword'],
+        'docx'=>['kind'=>'word','mime'=>'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+    ];
+    if (isset($known[$extension])) return $known[$extension] + ['extension'=>$extension];
+    return ['kind'=>'file','mime'=>'application/octet-stream','extension'=>$extension];
+}
+
+function validateUpload(string $path, string $kind, string $originalName = ''): ?array {
+    if ($kind === 'file') {
+        $descriptor = storageDirectUploadDescriptor($originalName);
+        $size = is_file($path) ? filesize($path) : false;
+        // Unknown formats are preserved byte-for-byte and served as downloads.
+        // The same explicit 150 MiB ceiling used for video applies to generic files.
+        if ($descriptor['kind'] !== 'file' || !$size || $size > MAX_VIDEO_SIZE) return null;
+        return ['mime'=>'application/octet-stream','extension'=>$descriptor['extension'],'size'=>$size];
+    }
     $maps = [
         'image'=>['image/jpeg'=>'jpg','image/png'=>'png','image/gif'=>'gif','image/webp'=>'webp'],
         'audio'=>['audio/mpeg'=>'mp3','audio/ogg'=>'ogg','audio/wav'=>'wav','audio/x-wav'=>'wav','audio/mp4'=>'m4a','audio/x-m4a'=>'m4a'],
@@ -822,7 +851,7 @@ function validateUpload(string $path, string $kind): ?array {
     }
     return ['mime'=>$mime,'extension'=>$maps[$kind][$mime],'size'=>$size];
 }
-function storeValidatedFile(string $path, string $kind, string $folder): string {
+function storeValidatedFile(string $path, string $kind, string $folder, string $originalName = ''): string {
     // Folders are generated from entity IDs by contentStorageFolder().  Nested
     // folders are accepted only after strict segment/root validation; client
     // file names never participate in this path.
@@ -835,7 +864,7 @@ function storeValidatedFile(string $path, string $kind, string $folder): string 
         $log[] = 'روی Vercel فضای ذخیره‌سازی پایدار پیکربندی نشده است. اتصال Vercel Blob یا S3 را تنظیم کنید.';
         return '';
     }
-    $info = validateUpload($path, $kind);
+    $info = validateUpload($path, $kind, $originalName);
     if (!$info) return '';
     $temporary = null;
     try {
@@ -884,7 +913,7 @@ function storeValidatedFile(string $path, string $kind, string $folder): string 
             storageClient()->putObject([
                 'Bucket'=>env_value('S3_BUCKET'),'Key'=>$key,'SourceFile'=>$path,
                 'ContentType'=>$info['mime'], 'CacheControl'=>'public,max-age=31536000,immutable',
-                'ContentDisposition'=>in_array($kind, ['pdf','word'], true) ? 'attachment' : 'inline',
+                'ContentDisposition'=>in_array($kind, ['pdf','word','file'], true) ? 'attachment' : 'inline',
             ]);
             storageClient()->headObject(['Bucket'=>env_value('S3_BUCKET'),'Key'=>$key]);
             if (!storageUrlIsPublic($url)) {
@@ -950,7 +979,7 @@ function storeValidatedFile(string $path, string $kind, string $folder): string 
 }
 function uploadFile(array $file, string $kind, string $folder): string {
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'] ?? '')) return '';
-    return storeValidatedFile($file['tmp_name'], $kind, $folder);
+    return storeValidatedFile($file['tmp_name'], $kind, $folder, (string)($file['name'] ?? ''));
 }
 function deleteStoredFile(string $reference): bool {
     $key = storageKey($reference);
