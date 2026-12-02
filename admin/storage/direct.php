@@ -49,6 +49,7 @@ try {
         $mime = (string)$descriptor['mime'];
         $max = in_array($kind, ['video','file'], true) ? MAX_VIDEO_SIZE : MAX_FILE_SIZE;
         if ($size > $max) $fail('حجم فایل از سقف مجاز این نوع فایل بیشتر است. حداکثر حجم این فایل ۱۵۰ مگابایت است.', 413);
+        $ext = (string)$descriptor['extension'];
         foreach ($_SESSION['direct_uploads'] ?? [] as $oldKey => $claim) {
             if (($claim['expires'] ?? 0) < time()) unset($_SESSION['direct_uploads'][$oldKey]);
         }
