@@ -178,6 +178,8 @@ try {
           token: 'signed-token-' + grantSequence,
           bucket: 'site-media',
           kind: form.get('kind'),
+          name: form.get('name'),
+          mime: form.get('kind') === 'file' ? 'application/octet-stream' : (form.get('mime') || 'application/octet-stream'),
         };
         grants.set(path, grant);
         return route.fulfill({
