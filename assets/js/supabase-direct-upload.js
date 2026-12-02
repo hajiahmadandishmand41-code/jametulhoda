@@ -22,13 +22,14 @@
   }
 
   function kindForInput(input, file) {
-    var s = ((input && (input.name + ' ' + input.accept)) || '').toLowerCase();
-    var ext = (file.name.split('.').pop() || '').toLowerCase();
+    var ext = (file && file.name ? file.name.split('.').pop() : '').toLowerCase();
     if (['jpg','jpeg','png','gif','webp'].indexOf(ext) >= 0) return 'image';
     if (['mp3','ogg','wav','m4a'].indexOf(ext) >= 0) return 'audio';
     if (['mp4','webm','mov','mkv'].indexOf(ext) >= 0) return 'video';
+    if (ext === 'pdf') return 'pdf';
     if (['doc','docx'].indexOf(ext) >= 0) return 'word';
-    return 'pdf';
+    // Any other extension (ZIP, CSV, XLSX, PPTX, TXT, etc.) is a file download.
+    return 'file';
   }
 
   function activeFiles(form) {
@@ -93,10 +94,11 @@
     if (status) status.textContent = 'در حال آپلود مستقیم «' + file.name + '»…';
     var put = await fetch(grant.signed_url, {
       method: 'PUT',
+      // Keep the cross-origin request headers minimal. The signed token already
+      // scopes the object path and upsert policy; x-upsert/cache-control only
+      // add CORS preflight requirements and are not needed for a signed PUT.
       headers: {
-        'Content-Type': grant.mime || file.type || 'application/octet-stream',
-        'x-upsert': 'false',
-        'cache-control': 'max-age=3600'
+        'Content-Type': grant.mime || file.type || 'application/octet-stream'
       },
       body: file
     });
@@ -138,8 +140,7 @@
         'Tus-Resumable': '1.0.0',
         'Upload-Length': String(file.size),
         'Upload-Metadata': meta,
-        'x-signature': grant.token,
-        'x-upsert': 'false'
+        'x-signature': grant.token
       }
     });
     if (!create.ok) {
@@ -512,10 +513,7 @@
         formData.append(key, value);
         continue;
       }
-      var kind = (value.type || '').indexOf('image/') === 0 ? 'image'
-        : (value.type || '').indexOf('audio/') === 0 ? 'audio'
-        : (value.type || '').indexOf('video/') === 0 ? 'video'
-        : /\.(doc|docx)$/i.test(value.name) ? 'word' : 'pdf';
+      var kind = kindForInput(null, value);
       status.textContent = 'در حال آپلود مستقیم «' + value.name + '»…';
       var grant = await signWithCsrf(value, kind, csrf);
       await uploadToStorage(value, grant, status);
