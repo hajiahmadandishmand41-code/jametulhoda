@@ -69,8 +69,9 @@ for(const archive of ['news','articles']) {
 let r=await get('/login');
 r=await get('/login',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({csrf_token:csrf(r.body),identifier:process.env.ADMIN_USER||'admin',password:process.env.ADMIN_PASSWORD||'TestAdmin123!@#',remember:'1'})});
 check(r.response.status===303,'admin login required and succeeds');
-const rememberCookie=r.response.headers.getSetCookie().find(value=>value.startsWith('jamiat_session='))||'';
-const rememberExpiry=Date.parse((rememberCookie.match(/Expires=([^;]+)/i)||[])[1]||'');
+const rememberCookies=r.response.headers.getSetCookie().filter(value=>value.startsWith('jamiat_session='));
+const rememberExpiries=rememberCookies.map(value=>Date.parse((value.match(/Expires=([^;]+)/i)||[])[1]||'')).filter(Number.isFinite);
+const rememberExpiry=rememberExpiries.length?Math.max(...rememberExpiries):NaN;
 check(Number.isFinite(rememberExpiry)&&rememberExpiry>=Date.now()+29*24*60*60*1000,'remember-me database session cookie persists for 30 days');
 const originalPage=await get('/admin/settings');
 const original=formValues(originalPage.body);
