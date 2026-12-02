@@ -24,6 +24,7 @@ $fieldLimits = [
     'about_short' => 1200,
     'about_long' => 12000,
     'address' => 300,
+    'map_url' => 2048,
     'phone' => 50,
     'email' => 254,
     'social_telegram' => 2048,
@@ -36,6 +37,7 @@ $defaults = [
     'about_short' => '',
     'about_long' => '',
     'address' => SITE_ADDRESS,
+    'map_url' => SITE_MAP_URL,
     'phone' => SITE_PHONE,
     'email' => SITE_EMAIL,
     'social_telegram' => '',
@@ -125,6 +127,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $phone = $formValues['phone'] ?? '';
         if ($phone !== '' && preg_match('/^[\p{N}\s+().,#*;\-]+$/u', $phone) !== 1) {
             $error = 'شماره تلفن فقط می‌تواند شامل عدد و نشانه‌های رایج تلفن باشد.';
+        }
+        $mapUrl = $formValues['map_url'] ?? '';
+        if ($mapUrl !== '' && safeExternalUrl($mapUrl) === '') {
+            $error = 'پیوند موقعیت نقشه باید یک نشانی معتبر HTTPS باشد.';
         }
         foreach (['social_telegram' => 'تلگرام', 'social_youtube' => 'یوتیوب', 'social_instagram' => 'اینستاگرام'] as $field => $label) {
             $value = $formValues[$field] ?? '';
@@ -784,6 +790,11 @@ $sets = array_merge($sets, $formValues);
                     <div class="mb-3">
                         <label for="setting-address">نشانی</label>
                         <input id="setting-address" type="text" name="address" class="form-control" maxlength="300" value="<?= sanitize($sets['address'] ?? SITE_ADDRESS) ?>">
+                    </div>
+                    <div class="mb-3">
+                        <label for="setting-map-url">موقعیت مدرسه روی نقشه</label>
+                        <input id="setting-map-url" type="url" name="map_url" class="form-control" maxlength="2048" inputmode="url" placeholder="https://maps.app.goo.gl/..." value="<?= sanitize($sets['map_url'] ?? SITE_MAP_URL) ?>">
+                        <div class="form-text">پیوند گوگل‌مپ در صفحه‌های معرفی، تماس و فوتر نمایش داده می‌شود؛ بعداً از همین بخش قابل تغییر است.</div>
                     </div>
                     <div class="mb-3">
                         <label for="setting-phone">شماره تلفن</label>
