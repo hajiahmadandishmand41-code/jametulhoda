@@ -43,6 +43,7 @@ const token = (loginBody.match(/name="csrf_token"\s+value="([a-f0-9]{64})"/) || 
 check('/login responds 200', loginGet.status === 200, `status=${loginGet.status}`);
 check('/login issues a session cookie', /jamiat_session/.test(cookie), cookie);
 check('/login renders a CSRF token', Boolean(token));
+check('/login enables persistent login by default', /name="remember"[^>]*checked/.test(loginBody));
 
 const postLogin = async (body, withCookie = true) =>
   fetch(base + '/login', {
