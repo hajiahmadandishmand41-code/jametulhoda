@@ -520,3 +520,26 @@ CREATE TABLE IF NOT EXISTS public.site_visitors (
 );
 CREATE INDEX IF NOT EXISTS site_visitors_last_seen_idx ON public.site_visitors(last_seen DESC);
 ALTER TABLE public.site_visitors ENABLE ROW LEVEL SECURITY;
+
+-- Direct PostgREST access is not required. The trusted PHP database role gets
+-- narrowly-scoped CRUD access through RLS; public API roles cannot access rows.
+DO $jhd_site_visitors_access$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'jhd_runtime_caf1b3d2f6') THEN
+    EXECUTE 'REVOKE ALL ON TABLE public.site_visitors FROM PUBLIC, anon, authenticated';
+    EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.site_visitors TO jhd_runtime_caf1b3d2f6';
+
+    EXECUTE 'DROP POLICY IF EXISTS jhd_runtime_site_visitors_select ON public.site_visitors';
+    EXECUTE 'DROP POLICY IF EXISTS jhd_runtime_site_visitors_insert ON public.site_visitors';
+    EXECUTE 'DROP POLICY IF EXISTS jhd_runtime_site_visitors_update ON public.site_visitors';
+    EXECUTE 'DROP POLICY IF EXISTS jhd_runtime_site_visitors_delete ON public.site_visitors';
+
+    EXECUTE 'CREATE POLICY jhd_runtime_site_visitors_select ON public.site_visitors FOR SELECT TO jhd_runtime_caf1b3d2f6 USING (true)';
+    EXECUTE 'CREATE POLICY jhd_runtime_site_visitors_insert ON public.site_visitors FOR INSERT TO jhd_runtime_caf1b3d2f6 WITH CHECK (true)';
+    EXECUTE 'CREATE POLICY jhd_runtime_site_visitors_update ON public.site_visitors FOR UPDATE TO jhd_runtime_caf1b3d2f6 USING (true) WITH CHECK (true)';
+    EXECUTE 'CREATE POLICY jhd_runtime_site_visitors_delete ON public.site_visitors FOR DELETE TO jhd_runtime_caf1b3d2f6 USING (true)';
+  END IF;
+END
+$jhd_site_visitors_access$;
