@@ -65,11 +65,18 @@ try {
     if (req.method() === 'PUT' && url.pathname.startsWith(signedPutPrefix)) {
       const path = url.pathname.slice(signedPutPrefix.length);
       const grant = grants.get(path);
-      const bytes = req.postDataBuffer() || Buffer.alloc(0);
+      const multipart = req.postDataBuffer() || Buffer.alloc(0);
+      const contentType = headers['content-type'] || '';
+      const boundaryMatch = contentType.match(/boundary=(?:"([^"]+)"|([^;]+))/i);
+      const boundary = boundaryMatch ? (boundaryMatch[1] || boundaryMatch[2]).trim() : '';
+      const endMarker = boundary ? Buffer.from('\\r\\n--' + boundary + '--') : Buffer.alloc(0);
+      const endOffset = endMarker.length ? multipart.lastIndexOf(endMarker) : -1;
+      const headerEnd = endOffset >= 0 ? multipart.lastIndexOf(Buffer.from('\\r\\n\\r\\n'), endOffset) : -1;
+      const bytes = headerEnd >= 0 ? multipart.subarray(headerEnd + 4, endOffset) : Buffer.alloc(0);
       if (!grant || url.searchParams.get('token') !== grant.token || bytes.length !== grant.size) {
-        return route.fulfill({ status: 403, headers: corsHeaders, body: 'invalid signed PUT grant' });
+        return route.fulfill({ status: 403, headers: corsHeaders, body: 'invalid signed PUT grant or multipart body' });
       }
-      storedObjects.set(path, { size: bytes.length, kind: grant.kind, mode: 'signed-put', chunks: [] });
+      storedObjects.set(path, { size: bytes.length, data: bytes, kind: grant.kind, mode: 'signed-put', chunks: [] });
       return route.fulfill({
         status: 200,
         headers: { ...corsHeaders, 'content-type': 'application/json' },
@@ -314,7 +321,8 @@ try {
   check('an unknown .7z file is stored directly as an inert download',
     storedObjects.get(genericPath)?.mode === 'signed-put'
       && storedObjects.get(genericPath)?.kind === 'file'
-      && storedObjects.get(genericPath)?.size === genericBytes.length);
+      && storedObjects.get(genericPath)?.size === genericBytes.length
+      && Buffer.compare(storedObjects.get(genericPath)?.data || Buffer.alloc(0), genericBytes) === 0);
   check('generic attachment submit contains only its verified path',
     appPosts.length === 4 && appPosts[3].directAttachmentPathCount === 1
       && appPosts[3].directVideoPathCount === 0 && !appPosts[3].containsGenericName);
