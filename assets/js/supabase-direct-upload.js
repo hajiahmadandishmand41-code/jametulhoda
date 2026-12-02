@@ -2,8 +2,9 @@
 (function () {
   'use strict';
 
-  // Leave enough room for the multipart boundary and ordinary form fields on Vercel.
-  var DIRECT_THRESHOLD = 3.5 * 1024 * 1024;
+  // Every non-empty file goes straight from the browser to persistent Storage.
+  // No media bytes are sent through the PHP/Vercel form request.
+  var DIRECT_THRESHOLD = 0;
   var CHUNK_SIZE = 6 * 1024 * 1024;
   var verifiedFiles = new WeakMap();
   var csrfSelector = 'input[type="hidden"][name="csrf_token"], input[type="hidden"][name="_token"]';
@@ -178,8 +179,9 @@
           method: 'HEAD',
           headers: {'Tus-Resumable': '1.0.0', 'x-signature': grant.token}
         }).catch(function(){ return null; });
+        var serverOffset = NaN;
         if (head && head.ok) {
-          var serverOffset = parseInt(head.headers.get('Upload-Offset') || '', 10);
+          serverOffset = parseInt(head.headers.get('Upload-Offset') || '', 10);
           if (Number.isFinite(serverOffset) && serverOffset > offset && serverOffset <= file.size) {
             offset = serverOffset;
             retries = 0;
@@ -192,7 +194,15 @@
           }
         }
         var patchBody = await patch.text().catch(function(){ return ''; });
-        throw new Error(storageErrorMessage(patch.status, patchBody) || 'ادامهٔ آپلود فایل در Storage ناموفق بود.');
+        var patchFailure = new Error(
+          storageErrorMessage(patch.status, patchBody) || 'ادامهٔ آپلود فایل در Storage ناموفق بود.'
+        );
+        // A signed PUT is safe only when Storage confirms that it accepted zero
+        // bytes. Never restart from byte zero after a partial TUS transfer.
+        patchFailure.fallbackAllowed = offset === 0
+          && serverOffset === 0
+          && [0, 404, 405, 500, 501, 502, 503, 504].indexOf(patch.status) >= 0;
+        throw patchFailure;
       }
       var next = parseInt(patch.headers.get('Upload-Offset') || '', 10);
       if (!Number.isFinite(next) || next <= offset || next > file.size) {
@@ -217,14 +227,20 @@
    * Vercel function, so neither can trip the 4.5 MB request-body limit.
    */
   async function uploadToStorage(file, grant, status) {
+    // Supabase recommends standard signed uploads for files up to about 6 MB.
+    // They also avoid the browser's TUS PATCH preflight on common phone photos.
+    if (file.size <= CHUNK_SIZE) {
+      await signedPutUpload(file, grant, status);
+      return;
+    }
+
     try {
       await tusUpload(file, grant, status);
       return;
     } catch (error) {
-      var message = error && error.message ? error.message : '';
-      // Only a protocol/endpoint level failure justifies the fallback; a
-      // rejected file (wrong type, quota, existing object) must not be
-      // uploaded a second time.
+      // Only retry via signed PUT when TUS was unavailable before any bytes
+      // reached Storage. Policy, quota, token and partial-transfer errors fail
+      // visibly instead of risking a duplicate or overwrite.
       var resumableBroken = error.fallbackAllowed || (error instanceof TypeError && !grant.tusCreated);
       if (!resumableBroken || !grant.signed_url) throw error;
       if (status) status.textContent = 'آپلود resumable در دسترس نبود؛ آپلود امضاشدهٔ مستقیم…';
@@ -364,8 +380,7 @@
     if (form.dataset.jhdDirectReady === '1') return;
 
     var selected = activeFiles(form);
-    // Moving the complete selection when its combined size crosses the safe
-    // threshold also protects multi-file forms from aggregate 413 responses.
+    // Every non-empty selected file is uploaded directly before the form submit.
     if (selected.total <= DIRECT_THRESHOLD) return;
 
     event.preventDefault();
@@ -419,13 +434,13 @@
       var remaining = activeFiles(form);
       if (remaining.total > DIRECT_THRESHOLD
           || remaining.entries.some(function(entry){ return entry.file.size > DIRECT_THRESHOLD; })) {
-        throw new Error('تأیید نهایی انجام نشد: فایل بزرگ هنوز در payload فرم باقی مانده است.');
+        throw new Error('تأیید نهایی انجام نشد: یک فایل هنوز در payload فرم باقی مانده است.');
       }
     })().then(function () {
       var remaining = activeFiles(form);
       if (remaining.total > DIRECT_THRESHOLD
           || remaining.entries.some(function(entry){ return entry.file.size > DIRECT_THRESHOLD; })) {
-        throw new Error('بررسی نهایی نشان داد که فایل بزرگ هنوز در فرم باقی است؛ برای جلوگیری از خطای 413 ارسال نشد.');
+        throw new Error('بررسی نهایی نشان داد که یک فایل هنوز در فرم باقی است؛ ارسال برای جلوگیری از عبور فایل از مسیر مستقیم متوقف شد.');
       }
       setSubmitControlsDisabled(submitControls, false);
       form.dataset.jhdDirectReady = '1';
@@ -514,7 +529,7 @@
       if (value instanceof File && value.name && value.size > 0) remainingBytes += value.size;
     });
     if (remainingBytes > DIRECT_THRESHOLD) {
-      throw new Error('یک فایل بزرگ در درخواست AJAX باقی مانده است؛ ارسال متوقف شد.');
+      throw new Error('یک فایل هنوز در درخواست AJAX باقی مانده است؛ ارسال متوقف شد.');
     }
 
     var nextInit = Object.assign({}, init, {body: formData});
