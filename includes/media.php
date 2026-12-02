@@ -162,7 +162,7 @@ function handleMediaUploads(string $refType, int $refId, array $files, string $k
             ? uploadContentAudio($file, $entity, $refId, $context)
             : ($kind === 'video'
                 ? uploadContentVideo($file, $entity, $refId, $context)
-                : uploadContentDocument($file, $entity, $refId, in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), ['doc', 'docx'], true) ? 'word' : 'pdf', $context));
+                : uploadContentDocument($file, $entity, $refId, (string)storageDirectUploadDescriptor($name)['kind'], $context));
         if ($path === '') {
             $result['errors'][] = "فایل «{$name}» معتبر نیست یا ذخیره نشد." . storageFailureHint();
             continue;
@@ -258,15 +258,14 @@ function handleDirectMediaUploads(string $refType, int $refId, array $paths, str
     $folder = contentStorageFolder($folderEntity, $refId, $context);
     foreach ($paths as $path) {
         if (!is_string($path) || $path === '') continue;
-        $url = adoptDirectUpload($path, $kind === 'document' ? 'pdf' : $kind, $folder);
-        if ($url === '') {
-            // A direct Word attachment can arrive here through the document input;
-            // infer it from the staging extension when the requested kind is document.
-            $ext = strtolower(pathinfo(storageKey($path), PATHINFO_EXTENSION));
-            if ($kind === 'document' && in_array($ext,['doc','docx'],true)) {
-                $url = adoptDirectUpload($path, 'word', $folder);
-            }
+        $claim = $_SESSION['direct_uploads'][$path] ?? null;
+        $claimedKind = is_array($claim) ? (string)($claim['kind'] ?? '') : '';
+        $acceptedKinds = $kind === 'document' ? ['pdf','word','file'] : [$kind];
+        if (!in_array($claimedKind, $acceptedKinds, true)) {
+            $result['errors'][]='نوع فایل انتخاب‌شده با فیلد پیوست سازگار نیست.';
+            continue;
         }
+        $url = adoptDirectUpload($path, $claimedKind, $folder);
         if ($url === '') { $result['errors'][]='یکی از فایل‌های مستقیم در Storage قابل ثبت نبود.'; continue; }
         $title = basename(parse_url($url, PHP_URL_PATH) ?: $url);
         try {
