@@ -334,7 +334,8 @@ function supabaseStorageObjectInfo(string $key): array {
 }
 
 /** Retry only transient object-visibility and transport failures after a signed upload. */
-function supabaseStorageObjectInfoWithRetry(string $key, ?callable $sleep = null): array {
+function supabaseStorageObjectInfoWithRetry(string $key, ?callable $sleep = null, ?callable $lookup = null): array {
+    $lookup ??= static fn(string $objectKey): array => supabaseStorageObjectInfo($objectKey);
     $delays = [0, 250000, 600000, 1000000];
     $last = ['ok'=>false,'status'=>0,'error'=>'Supabase object lookup did not complete.'];
     foreach ($delays as $delay) {
@@ -342,7 +343,7 @@ function supabaseStorageObjectInfoWithRetry(string $key, ?callable $sleep = null
             if ($sleep !== null) $sleep($delay);
             else usleep($delay);
         }
-        $last = supabaseStorageObjectInfo($key);
+        $last = $lookup($key);
         if (!empty($last['ok'])) return $last;
         $status = (int)($last['status'] ?? 0);
         if (!in_array($status, [0, 404, 500, 502, 503, 504], true)) return $last;
