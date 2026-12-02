@@ -333,7 +333,7 @@ let library=await r.text();
 const galleryId=library.match(/name="delete" value="(\d+)"/)?.[1];
 const mediaUrls=text=>[...text.matchAll(/data-copy-url="([^"]+)"/g)].map(m=>m[1]).sort();
 const beforeFailedUpload=mediaUrls(library);
-check('standalone gallery upload retained',r.status()===200 && library.includes('تصویر با موفقیت آپلود شد') && !!galleryId && beforeFailedUpload.length>0);
+check('standalone gallery upload retained',r.status()===200 && library.includes('فایل با موفقیت آپلود شد') && !!galleryId && beforeFailedUpload.length>0);
 r=await api.get('/admin/books/create.php'); csrf=token(await r.text());
 r=await api.post('/admin/books/create.php',{multipart:{csrf_token:csrf,title:'qa-rejected-book-'+stamp,description:'آزمون پاک‌سازی',cover_image:image,pdf_file:{name:'fake.pdf',mimeType:'application/pdf',buffer:Buffer.from('not a PDF')}}});
 const rejectedBook=await r.text();
