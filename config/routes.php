@@ -20,6 +20,8 @@ return [
         '/index.php'            => 'index.php',
         // Read-only JSON feed for the lightweight native Android app.
         '/api/mobile-feed'      => 'api/mobile-feed.php',
+        // Privacy-minimal browser visit tracking; accepts same-origin POST only.
+        '/api/visitor/ping'      => 'api/visitor/ping.php',
         // ─── API بومی موبایل (JSON؛ اندروید) ────────────────────────────
         // خانوادهٔ کامل /api/mobile/* برای اپلیکیشن اندروید. هر مسیر عمداً
         // allowlist شده است؛ resource/action از مسیر می‌آید نه از ورودی خام.
