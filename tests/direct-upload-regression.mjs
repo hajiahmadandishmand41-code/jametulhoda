@@ -14,7 +14,7 @@ const smallVideo = Buffer.from(fixtureVideo);
 const expectedFileCount = 2;
 const appOrigin = 'http://jhd-upload.test';
 const storageOrigin = 'https://test-project.storage.supabase.co';
-const endpoint = storageOrigin + '/storage/v1/upload/resumable/sign';
+const endpoint = storageOrigin + '/storage/v1/upload/resumable';
 let grantSequence = 0;
 let failureMode = '';
 let signedPutAttempts = 0;
@@ -75,7 +75,7 @@ try {
       });
     }
 
-    if (url.pathname === '/storage/v1/upload/resumable/sign' && req.method() === 'POST') {
+    if (url.pathname === '/storage/v1/upload/resumable' && req.method() === 'POST') {
       if(failureMode==='storage') return route.fulfill({status:403,headers:corsHeaders,body:'quota or policy rejected upload'});
       const metadata = {};
       for (const item of (headers['upload-metadata'] || '').split(',')) {
