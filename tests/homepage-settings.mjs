@@ -67,8 +67,11 @@ for(const archive of ['news','articles']) {
   check(r.response.status===200 && r.body.includes('name="cat"') && r.body.includes('name="sort"'),'search/category/sort '+archive);
 }
 let r=await get('/login');
-r=await get('/login',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({csrf_token:csrf(r.body),identifier:process.env.ADMIN_USER||'admin',password:process.env.ADMIN_PASSWORD||'TestAdmin123!@#'})});
+r=await get('/login',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({csrf_token:csrf(r.body),identifier:process.env.ADMIN_USER||'admin',password:process.env.ADMIN_PASSWORD||'TestAdmin123!@#',remember:'1'})});
 check(r.response.status===303,'admin login required and succeeds');
+const rememberCookie=r.response.headers.getSetCookie().find(value=>value.startsWith('jamiat_session='))||'';
+const rememberExpiry=Date.parse((rememberCookie.match(/Expires=([^;]+)/i)||[])[1]||'');
+check(Number.isFinite(rememberExpiry)&&rememberExpiry>=Date.now()+29*24*60*60*1000,'remember-me database session cookie persists for 30 days');
 const originalPage=await get('/admin/settings');
 const original=formValues(originalPage.body);
 check(originalPage.body.includes('name="homepage_layout[news][show_topics]"') && originalPage.body.includes('name="homepage_layout[topics][show_counts]"') && !originalPage.body.includes('name="homepage_layout[news][show_counts]"') && !originalPage.body.includes('name="homepage_layout[books][show_topics]"'),'admin only exposes supported card component controls');
