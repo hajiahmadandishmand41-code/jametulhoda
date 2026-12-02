@@ -40,31 +40,16 @@ try {
     if ($action === 'sign') {
         $name = trim((string)($_POST['name'] ?? ''));
         $size = (int)($_POST['size'] ?? 0);
-        $mime = trim((string)($_POST['mime'] ?? 'application/octet-stream'));
-        $kind = strtolower(trim((string)($_POST['kind'] ?? '')));
-
         if ($name === '' || $size < 1 || mb_strlen($name) > 255) $fail('نام یا اندازهٔ فایل معتبر نیست.');
-        if (!in_array($kind, ['image','audio','video','pdf','word'], true)) $fail('نوع فایل معتبر نیست.');
-        $max = $kind === 'video' ? MAX_VIDEO_SIZE : MAX_FILE_SIZE;
-        if ($size > $max) $fail('حجم فایل از سقف مجاز این نوع فایل بیشتر است.', 413);
 
-        // Validate the extension/mime pair without trusting the browser MIME.
-        $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-        $allowed = [
-            'image' => ['jpg','jpeg','png','gif','webp'],
-            'audio' => ['mp3','ogg','wav','m4a'],
-            'video' => ['mp4','webm','mov','mkv'],
-            'pdf'   => ['pdf'],
-            'word'  => ['doc','docx'],
-        ];
-        if (!in_array($ext, $allowed[$kind], true)) $fail('پسوند فایل برای این نوع رسانه مجاز نیست.');
-        if ($mime === '' || mb_strlen($mime) > 120) $fail('نوع MIME نامعتبر است.');
-
-        $mimes=['jpg'=>'image/jpeg','jpeg'=>'image/jpeg','png'=>'image/png','gif'=>'image/gif','webp'=>'image/webp',
-            'mp3'=>'audio/mpeg','ogg'=>'audio/ogg','wav'=>'audio/wav','m4a'=>'audio/mp4',
-            'mp4'=>'video/mp4','webm'=>'video/webm','mov'=>'video/quicktime','mkv'=>'video/x-matroska',
-            'pdf'=>'application/pdf','doc'=>'application/msword','docx'=>'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
-        $mime=$mimes[$ext];
+        // File type and MIME are derived on the server from the extension.
+        // Unknown formats are stored as inert application/octet-stream downloads.
+        $descriptor = storageDirectUploadDescriptor($name);
+        $kind = (string)$descriptor['kind'];
+        $mime = (string)$descriptor['mime'];
+        $max = in_array($kind, ['video','file'], true) ? MAX_VIDEO_SIZE : MAX_FILE_SIZE;
+        if ($size > $max) $fail('حجم فایل از سقف مجاز این نوع فایل بیشتر است. حداکثر حجم این فایل ۱۵۰ مگابایت است.', 413);
+        $ext = (string)$descriptor['extension'];
         foreach ($_SESSION['direct_uploads'] ?? [] as $oldKey => $claim) {
             if (($claim['expires'] ?? 0) < time()) unset($_SESSION['direct_uploads'][$oldKey]);
         }

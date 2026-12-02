@@ -16,7 +16,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (!empty($_POST['jhd_direct']['image
         $uploaded = 0;
         $failed   = 0;
         foreach (jhdDirectUploadPaths('images') as $directPath) {
-            $stored = adoptDirectUpload($directPath, 'image', 'media');
+            $claim = $_SESSION['direct_uploads'][$directPath] ?? null;
+            $kind = is_array($claim) ? (string)($claim['kind'] ?? '') : '';
+            $stored = adoptDirectUpload($directPath, $kind, 'media');
             if ($stored) $uploaded++; else $failed++;
         }
         foreach (($_FILES['images']['name'] ?? []) as $k => $name) {
@@ -32,12 +34,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (!empty($_POST['jhd_direct']['image
                     'error'    => $_FILES['images']['error'][$k],
                     'size'     => $_FILES['images']['size'][$k],
                 ];
-                $result = uploadImage($file, 'media');
+                $descriptor = storageDirectUploadDescriptor((string)$name);
+                $result = uploadFile($file, (string)$descriptor['kind'], 'media');
             if ($result) $uploaded++;
             else $failed++;
         }
-        if ($uploaded > 0) $success = $uploaded . ' تصویر با موفقیت آپلود شد.' . ($failed > 0 ? " ($failed فایل خطا)" : '');
-        elseif ($failed > 0) $error = 'همه فایل‌ها با خطا مواجه شدند. فرمت یا حجم مجاز نیست.';
+        if ($uploaded > 0) $success = $uploaded . ' فایل با موفقیت آپلود شد.' . ($failed > 0 ? " ($failed فایل خطا)" : '');
+        elseif ($failed > 0) $error = 'ذخیرهٔ فایل‌ها انجام نشد؛ نوع، حجم یا اتصال Storage را بررسی کنید.';
     }
 }
 
@@ -70,15 +73,15 @@ $images = array_map(fn($row) => ['name'=>$row['id'], 'display_name'=>basename(pa
 
 <!-- آپلود -->
 <div class="admin-card mb-4">
-    <div class="admin-card-header">آپلود تصاویر جدید</div>
+    <div class="admin-card-header">آپلود فایل‌های جدید</div>
     <div class="admin-card-body">
         <form method="post" enctype="multipart/form-data">
             <?= csrfField() ?>
             <div class="d-flex gap-3 align-items-end flex-wrap">
                 <div class="flex-grow-1">
-                    <label class="fw-bold mb-1">انتخاب فایل‌ها (چند فایل)</label>
-                    <input type="file" name="images[]" class="form-control" accept="image/*" multiple required>
-                    <div class="form-text">فرمت‌های مجاز: JPG، PNG، GIF، WebP — حداکثر 20MB هر فایل</div>
+                    <label class="fw-bold mb-1">انتخاب هر نوع فایل (امکان انتخاب چند فایل)</label>
+                    <input type="file" name="images[]" class="form-control" accept="*/*" multiple required>
+                    <div class="form-text">تصویر، صدا، ویدیو، PDF، Word و سایر فرمت‌ها؛ فایل‌های ناشناخته به‌صورت پیوست دانلودی ذخیره می‌شوند. حداکثر ۱۵۰ مگابایت برای هر فایل.</div>
                 </div>
                 <button type="submit" class="btn btn-success"><i class="bi bi-upload ms-1"></i>آپلود</button>
             </div>

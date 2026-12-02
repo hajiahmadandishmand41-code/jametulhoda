@@ -26,6 +26,7 @@ const storedObjects = new Map();
 const finalizedPaths = new Set();
 const appPosts = [];
 const prematureSaves = [];
+const signedPutRequestHeaders = [];
 
 const check = (label, ok, detail = '') => {
   console.log((ok ? 'PASS ' : 'FAIL ') + label + (detail ? ' — ' + detail : ''));
@@ -34,8 +35,8 @@ const check = (label, ok, detail = '') => {
 
 const corsHeaders = {
   'access-control-allow-origin': appOrigin,
-  'access-control-allow-methods': 'POST,PATCH,HEAD,OPTIONS',
-  'access-control-allow-headers': 'Tus-Resumable,Upload-Length,Upload-Metadata,x-signature,x-upsert,Upload-Offset,Content-Type',
+  'access-control-allow-methods': 'POST,PUT,PATCH,HEAD,OPTIONS',
+  'access-control-allow-headers': 'Tus-Resumable,Upload-Length,Upload-Metadata,x-signature,Upload-Offset,Content-Type',
   'access-control-expose-headers': 'Location,Upload-Offset,Tus-Resumable',
   'cache-control': 'no-store',
 };
@@ -61,13 +62,23 @@ try {
     if (req.method()==='PUT') signedPutAttempts++;
     const signedPutPrefix = '/object/upload/sign/site-media/';
     if (req.method() === 'PUT' && url.pathname.startsWith(signedPutPrefix)) {
+      signedPutRequestHeaders.push(headers);
       const path = url.pathname.slice(signedPutPrefix.length);
       const grant = grants.get(path);
-      const bytes = req.postDataBuffer() || Buffer.alloc(0);
+      const multipart = req.postDataBuffer() || Buffer.alloc(0);
+      const contentType = headers['content-type'] || '';
+      const boundaryMatch = contentType.match(/boundary=(?:"([^"]+)"|([^;]+))/i);
+      const boundary = boundaryMatch ? (boundaryMatch[1] || boundaryMatch[2]).trim() : '';
+      const endMarker = boundary ? Buffer.concat([Buffer.from([13, 10]), Buffer.from('--' + boundary + '--')]) : Buffer.alloc(0);
+      const endOffset = endMarker.length ? multipart.lastIndexOf(endMarker) : -1;
+      const fileMarker = grant ? Buffer.from('filename="' + grant.name + '"') : Buffer.alloc(0);
+      const fileOffset = fileMarker.length ? multipart.indexOf(fileMarker) : -1;
+      const headerEnd = fileOffset >= 0 ? multipart.indexOf(Buffer.from([13, 10, 13, 10]), fileOffset) : -1;
+      const bytes = headerEnd >= 0 && endOffset >= headerEnd + 4 ? multipart.subarray(headerEnd + 4, endOffset) : Buffer.alloc(0);
       if (!grant || url.searchParams.get('token') !== grant.token || bytes.length !== grant.size) {
-        return route.fulfill({ status: 403, headers: corsHeaders, body: 'invalid signed PUT grant' });
+        return route.fulfill({ status: 403, headers: corsHeaders, body: 'invalid signed PUT grant or multipart body' });
       }
-      storedObjects.set(path, { size: bytes.length, kind: grant.kind, mode: 'signed-put', chunks: [] });
+      storedObjects.set(path, { size: bytes.length, data: bytes, kind: grant.kind, mode: 'signed-put', chunks: [] });
       return route.fulfill({
         status: 200,
         headers: { ...corsHeaders, 'content-type': 'application/json' },
@@ -149,7 +160,8 @@ try {
         '<script defer src="/assets/js/upload-optimize.js"></script></head><body>' +
         '<form action="/admin/save" method="post" enctype="multipart/form-data">' +
         '<input type="hidden" name="csrf_token" value="test-csrf-token-with-more-than-twenty-characters">' +
-        '<label>ویدیوها <input type="file" name="video_files[]" accept="video/*" multiple required></label>' +
+        '<label>ویدیوها <input type="file" name="video_files[]" accept="video/*" multiple></label>' +
+        '<label>پیوست‌ها <input type="file" name="attachment_files[]" accept="*/*" multiple></label>' +
         '<button type="submit">ذخیره</button></form></body></html>';
       return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html });
     }
@@ -166,6 +178,8 @@ try {
           token: 'signed-token-' + grantSequence,
           bucket: 'site-media',
           kind: form.get('kind'),
+          name: form.get('name'),
+          mime: form.get('kind') === 'file' ? 'application/octet-stream' : (form.get('mime') || 'application/octet-stream'),
         };
         grants.set(path, grant);
         return route.fulfill({
@@ -203,9 +217,12 @@ try {
         containsLargeName: bodyText.includes('filename="large-video.mp4"'),
         containsSmallName: bodyText.includes('filename="small-video.mp4"'),
         containsOnlySmallName: bodyText.includes('filename="only-small.mp4"'),
-        directPathCount: (bodyText.match(/jhd_direct\[video_files\]\[\]/g) || []).length,
+        containsGenericName: bodyText.includes('filename="backup.7z"'),
+        directVideoPathCount: (bodyText.match(/name="jhd_direct\[video_files\]\[\]"/g) || []).length,
+        directAttachmentPathCount: (bodyText.match(/name="jhd_direct\[attachment_files\]\[\]"/g) || []).length,
+        directPathCount: (bodyText.match(/name="jhd_direct\[[^\]]+\]\[\]"/g) || []).length,
       });
-      const submittedPaths = Array.from(bodyText.matchAll(/name="jhd_direct\[video_files\]\[\]"\r?\n\r?\n([^\r\n]+)/g), (match) => match[1].trim());
+      const submittedPaths = Array.from(bodyText.matchAll(/name="jhd_direct\[[^\]]+\]\[\]"\r?\n\r?\n([^\r\n]+)/g), (match) => match[1].trim());
       const allSubmittedPathsFinalized = submittedPaths.length > 0
         && submittedPaths.length === appPosts[appPosts.length - 1].directPathCount
         && submittedPaths.every((path) => finalizedPaths.has(path));
@@ -237,8 +254,8 @@ try {
   });
 
   await page.goto(appOrigin + '/admin/test');
-  const wasMultipleInput = (await page.locator('input[type="file"]').getAttribute('multiple')) !== null;
-  await page.locator('input[type="file"]').setInputFiles([
+  const wasMultipleInput = (await page.locator('input[name="video_files[]"]').getAttribute('multiple')) !== null;
+  await page.locator('input[name="video_files[]"]').setInputFiles([
     { name: 'large-video.mp4', mimeType: 'video/mp4', buffer: largeVideo },
     { name: 'small-video.mp4', mimeType: 'video/mp4', buffer: smallVideo },
   ]);
@@ -261,7 +278,7 @@ try {
   const smallOnlyPath = 'staging/direct-' + (grantSequence + 1) + '.mp4';
   const putsBeforeSmallOnly = signedPutAttempts;
   await page.goto(appOrigin + '/admin/test');
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.locator('input[name="video_files[]"]').setInputFiles({
     name: 'only-small.mp4', mimeType: 'video/mp4', buffer: smallVideo,
   });
   await page.locator('button[type="submit"]').click();
@@ -280,7 +297,7 @@ try {
   const putsBeforeFallback = signedPutAttempts;
   const abortsBeforeFallback = abortedPatchAttempts;
   await page.goto(appOrigin + '/admin/test');
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.locator('input[name="video_files[]"]').setInputFiles({
     name: 'large-video.mp4', mimeType: 'video/mp4', buffer: largeVideo,
   });
   await page.locator('button[type="submit"]').click();
@@ -292,16 +309,42 @@ try {
       && storedObjects.get(fallbackPath)?.size === largeVideo.length);
   failureMode = '';
 
+  // Unknown formats such as ZIP/7Z/XLSX must also upload directly and be
+  // represented by a verified Storage path, never sent as multipart bytes.
+  const genericBytes = Buffer.from('7z\xBC\xAF\x27\x1C\x00\x04\x00', 'binary');
+  const genericPath = 'staging/direct-' + (grantSequence + 1) + '.7z';
+  await page.goto(appOrigin + '/admin/test');
+  await page.locator('input[name="attachment_files[]"]').setInputFiles({
+    name: 'backup.7z', mimeType: 'application/x-7z-compressed', buffer: genericBytes,
+  });
+  await page.locator('button[type="submit"]').click();
+  await page.locator('#saved').waitFor({ timeout: 180000 });
+  check('an unknown .7z file receives the generic file grant',
+    grants.get(genericPath)?.kind === 'file' && grants.get(genericPath)?.mime === 'application/octet-stream');
+  check('an unknown .7z file is stored directly as an inert download',
+    storedObjects.get(genericPath)?.mode === 'signed-put'
+      && storedObjects.get(genericPath)?.kind === 'file'
+      && storedObjects.get(genericPath)?.size === genericBytes.length
+      && Buffer.compare(storedObjects.get(genericPath)?.data || Buffer.alloc(0), genericBytes) === 0);
+  check('generic attachment submit contains only its verified path',
+    appPosts.length === 4 && appPosts[3].directAttachmentPathCount === 1
+      && appPosts[3].directVideoPathCount === 0 && !appPosts[3].containsGenericName);
+  const signedPutHeaders = signedPutRequestHeaders[signedPutRequestHeaders.length - 1] || {};
+  check('signed PUT uses multipart FormData and no unnecessary custom headers',
+    String(signedPutHeaders['content-type'] || '').toLowerCase().startsWith('multipart/form-data;')
+      && !Object.keys(signedPutHeaders).some((name) => ['x-upsert','cache-control'].includes(name.toLowerCase())),
+    JSON.stringify(signedPutHeaders));
+
   const putsBeforeRejectedCases = signedPutAttempts;
   for(const mode of ['storage','finalize']) {
     failureMode=mode;
     const postsBefore=appPosts.length;
     await page.goto(appOrigin+'/admin/test');
-    await page.locator('input[type="file"]').setInputFiles([{name:'retry-video.mp4',mimeType:'video/mp4',buffer:largeVideo}]);
+    await page.locator('input[name="video_files[]"]').setInputFiles([{name:'retry-video.mp4',mimeType:'video/mp4',buffer:largeVideo}]);
     await page.locator('button[type="submit"]').click();
     await page.locator('[data-jhd-direct-status-global].alert-danger').waitFor();
     check(mode+' failure never submits content',appPosts.length===postsBefore);
-    check(mode+' failure retains selected file and permits retry',await page.locator('input[type="file"]').evaluate(el=>el.files.length===1) && await page.locator('button[type="submit"]').isEnabled());
+    check(mode+' failure retains selected file and permits retry',await page.locator('input[name="video_files[]"]').evaluate(el=>el.files.length===1) && await page.locator('button[type="submit"]').isEnabled());
     check(mode+' failure never pretends file verification succeeded',await page.locator('input[name^="jhd_direct"]').count()===0);
   }
   check('policy/quota rejection never triggers signed PUT fallback', signedPutAttempts === putsBeforeRejectedCases);

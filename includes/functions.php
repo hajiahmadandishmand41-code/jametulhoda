@@ -3983,7 +3983,8 @@ function uploadContentVideo(array $file, string $entity, int $id, array $context
     return uploadFile($file, 'video', contentStorageFolder($entity, $id, $context));
 }
 function uploadContentDocument(array $file, string $entity, int $id, string $kind = 'pdf', array $context = []): string {
-    return uploadFile($file, $kind === 'word' ? 'word' : 'pdf', contentStorageFolder($entity, $id, $context));
+    $storageKind = in_array($kind, ['pdf','word','file'], true) ? $kind : 'pdf';
+    return uploadFile($file, $storageKind, contentStorageFolder($entity, $id, $context));
 }
 
 /**
