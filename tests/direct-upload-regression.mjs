@@ -255,7 +255,7 @@ try {
 
   await page.goto(appOrigin + '/admin/test');
   const wasMultipleInput = (await page.locator('input[name="video_files[]"]').getAttribute('multiple')) !== null;
-  await page.locator('input[type="file"]').setInputFiles([
+  await page.locator('input[name="video_files[]"]').setInputFiles([
     { name: 'large-video.mp4', mimeType: 'video/mp4', buffer: largeVideo },
     { name: 'small-video.mp4', mimeType: 'video/mp4', buffer: smallVideo },
   ]);
@@ -278,7 +278,7 @@ try {
   const smallOnlyPath = 'staging/direct-' + (grantSequence + 1) + '.mp4';
   const putsBeforeSmallOnly = signedPutAttempts;
   await page.goto(appOrigin + '/admin/test');
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.locator('input[name="video_files[]"]').setInputFiles({
     name: 'only-small.mp4', mimeType: 'video/mp4', buffer: smallVideo,
   });
   await page.locator('button[type="submit"]').click();
@@ -297,7 +297,7 @@ try {
   const putsBeforeFallback = signedPutAttempts;
   const abortsBeforeFallback = abortedPatchAttempts;
   await page.goto(appOrigin + '/admin/test');
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.locator('input[name="video_files[]"]').setInputFiles({
     name: 'large-video.mp4', mimeType: 'video/mp4', buffer: largeVideo,
   });
   await page.locator('button[type="submit"]').click();
@@ -340,11 +340,11 @@ try {
     failureMode=mode;
     const postsBefore=appPosts.length;
     await page.goto(appOrigin+'/admin/test');
-    await page.locator('input[type="file"]').setInputFiles([{name:'retry-video.mp4',mimeType:'video/mp4',buffer:largeVideo}]);
+    await page.locator('input[name="video_files[]"]').setInputFiles([{name:'retry-video.mp4',mimeType:'video/mp4',buffer:largeVideo}]);
     await page.locator('button[type="submit"]').click();
     await page.locator('[data-jhd-direct-status-global].alert-danger').waitFor();
     check(mode+' failure never submits content',appPosts.length===postsBefore);
-    check(mode+' failure retains selected file and permits retry',await page.locator('input[type="file"]').evaluate(el=>el.files.length===1) && await page.locator('button[type="submit"]').isEnabled());
+    check(mode+' failure retains selected file and permits retry',await page.locator('input[name="video_files[]"]').evaluate(el=>el.files.length===1) && await page.locator('button[type="submit"]').isEnabled());
     check(mode+' failure never pretends file verification succeeded',await page.locator('input[name^="jhd_direct"]').count()===0);
   }
   check('policy/quota rejection never triggers signed PUT fallback', signedPutAttempts === putsBeforeRejectedCases);
