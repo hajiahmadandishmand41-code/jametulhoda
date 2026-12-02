@@ -92,15 +92,16 @@
   async function signedPutUpload(file, grant, status) {
     if (!grant.signed_url) throw new Error('نشانی آپلود امضاشده در دسترس نیست.');
     if (status) status.textContent = 'در حال آپلود مستقیم «' + file.name + '»…';
+    // Match Supabase Storage JS's signed-upload wire format: the file and
+    // cacheControl travel in multipart FormData, not custom request headers.
+    // The signed token already binds the path and upsert policy.
+    var payload = new FormData();
+    payload.append('cacheControl', '3600');
+    var uploadBlob = file.slice(0, file.size, grant.mime || file.type || 'application/octet-stream');
+    payload.append('', uploadBlob, file.name);
     var put = await fetch(grant.signed_url, {
       method: 'PUT',
-      // Keep the cross-origin request headers minimal. The signed token already
-      // scopes the object path and upsert policy; x-upsert/cache-control only
-      // add CORS preflight requirements and are not needed for a signed PUT.
-      headers: {
-        'Content-Type': grant.mime || file.type || 'application/octet-stream'
-      },
-      body: file
+      body: payload
     });
     if (!put.ok) {
       var body = await put.text().catch(function(){ return ''; });
