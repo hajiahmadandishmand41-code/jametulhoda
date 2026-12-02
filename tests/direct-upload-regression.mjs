@@ -69,10 +69,12 @@ try {
       const contentType = headers['content-type'] || '';
       const boundaryMatch = contentType.match(/boundary=(?:"([^"]+)"|([^;]+))/i);
       const boundary = boundaryMatch ? (boundaryMatch[1] || boundaryMatch[2]).trim() : '';
-      const endMarker = boundary ? Buffer.from('\\r\\n--' + boundary + '--') : Buffer.alloc(0);
+      const endMarker = boundary ? Buffer.concat([Buffer.from([13, 10]), Buffer.from('--' + boundary + '--')]) : Buffer.alloc(0);
       const endOffset = endMarker.length ? multipart.lastIndexOf(endMarker) : -1;
-      const headerEnd = endOffset >= 0 ? multipart.lastIndexOf(Buffer.from('\\r\\n\\r\\n'), endOffset) : -1;
-      const bytes = headerEnd >= 0 ? multipart.subarray(headerEnd + 4, endOffset) : Buffer.alloc(0);
+      const fileMarker = grant ? Buffer.from('filename="' + grant.name + '"') : Buffer.alloc(0);
+      const fileOffset = fileMarker.length ? multipart.indexOf(fileMarker) : -1;
+      const headerEnd = fileOffset >= 0 ? multipart.indexOf(Buffer.from([13, 10, 13, 10]), fileOffset) : -1;
+      const bytes = headerEnd >= 0 && endOffset >= headerEnd + 4 ? multipart.subarray(headerEnd + 4, endOffset) : Buffer.alloc(0);
       if (!grant || url.searchParams.get('token') !== grant.token || bytes.length !== grant.size) {
         return route.fulfill({ status: 403, headers: corsHeaders, body: 'invalid signed PUT grant or multipart body' });
       }
