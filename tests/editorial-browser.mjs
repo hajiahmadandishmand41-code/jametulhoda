@@ -15,7 +15,7 @@ try {
  for(const path of ['/','/news','/articles']) {
   for(const width of [360,768,1440]) {
    await page.setViewportSize({width,height:950});
-   const response=await page.goto(base+path,{waitUntil:'networkidle'});
+   const response=await page.goto(base+path,{waitUntil:'load'});
    check(response.status()===200,`HTTP ${path} ${width}`);
    check(await page.locator('html').getAttribute('dir')==='rtl','RTL');
    check(await page.locator('main').count()===1,'one main landmark');
@@ -34,7 +34,7 @@ try {
    await page.screenshot({path:`test-results/editorial-${path==='/'?'home':path.slice(1)}-${width}.png`,fullPage:true});
   }
  }
- await page.goto(base+'/news',{waitUntil:'networkidle'});
+ await page.goto(base+'/news',{waitUntil:'load'});
  // Cards stretch their visible title link (.stretched-link) over the whole
  // card by design, so the media anchor is deliberately untabbable and is
  // never the element a click reaches — the stretched link is. Click the way
@@ -44,7 +44,7 @@ try {
  const target=await mediaLink.getAttribute('href');
  const overlap=firstCard.locator('a.stretched-link');
  check(await overlap.getAttribute('href')===target,'media and title links point to the same content');
- await overlap.click(); await page.waitForLoadState('networkidle');
+ await overlap.click(); await page.waitForLoadState('load');
  check(new URL(page.url()).pathname!=='/news','card title link navigates to actual content');
  check(await page.locator('.jhd-article').count()===1,'article outer frame');
  check(await page.locator('.jhd-article > .jhd-prose').count()===1,'article text is inside its own frame');
