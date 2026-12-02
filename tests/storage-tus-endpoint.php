@@ -86,5 +86,17 @@ verifyTus(supabaseTusUploadEndpoint('  https://x.test/upload/resumable/  ') === 
     'whitespace and trailing slash are normalised');
 verifyTus(supabaseTusUploadEndpoint('') === '', 'an empty endpoint stays empty');
 
+// 5. Direct upload classifies common media and keeps all other formats as downloads.
+$pdf = storageDirectUploadDescriptor('lecture.pdf');
+verifyTus($pdf['kind'] === 'pdf' && $pdf['mime'] === 'application/pdf', 'PDF uses the PDF content type');
+$video = storageDirectUploadDescriptor('lecture.mp4');
+verifyTus($video['kind'] === 'video' && $video['mime'] === 'video/mp4', 'MP4 uses the video content type');
+$archive = storageDirectUploadDescriptor('backup.7z');
+verifyTus($archive['kind'] === 'file' && $archive['mime'] === 'application/octet-stream' && $archive['extension'] === '7z', 'unknown archive formats are preserved as safe downloads');
+$spreadsheet = storageDirectUploadDescriptor('records.xlsx');
+verifyTus($spreadsheet['kind'] === 'file' && $spreadsheet['mime'] === 'application/octet-stream' && $spreadsheet['extension'] === 'xlsx', 'Office formats beyond DOCX are accepted as downloads');
+$noExtension = storageDirectUploadDescriptor('attachment');
+verifyTus($noExtension['kind'] === 'file' && $noExtension['extension'] === 'bin', 'files without a safe extension are stored as .bin');
+
 $restore();
 echo "\n$checks resumable-upload contract checks passed\n";
