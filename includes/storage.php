@@ -149,31 +149,21 @@ function supabaseStorageBucket(): string {
 }
 
 /**
- * Normalise any resumable endpoint to Supabase's *signed* TUS route.
+ * Normalise the configured Supabase TUS endpoint.
  *
- * Supabase Storage exposes two resumable (TUS) routes and they are NOT
- * interchangeable:
- *
- *   /storage/v1/upload/resumable        → expects a USER jwt (a login token)
- *   /storage/v1/upload/resumable/sign   → expects a scoped SIGNED upload token
- *
- * This application never gives the browser a user JWT — the browser only ever
- * receives a short-lived, path-scoped signed token that the server issued. The
- * plain route ignores the `x-signature` header and instead tries to parse that
- * signed token as a user JWT, which fails with
- *
- *   403 Unauthorized — {"error":"Invalid Compact JWS"}
- *
- * That is exactly the error this endpoint used to produce. The signed route is
- * therefore mandatory here, both for the built-in default and for an
- * operator-supplied SUPABASE_TUS_ENDPOINT (an older value pointing at the plain
- * route is upgraded in place, so no deployment breaks).
+ * Supabase's documented resumable endpoint is /storage/v1/upload/resumable.
+ * A signed upload token is sent separately in the x-signature header; it does
+ * NOT change the endpoint path to /sign. Keeping /sign here lets POST create
+ * a session and HEAD inspect it, but PATCH is not the documented signed-TUS
+ * route and the browser transfer never completes.
  */
-function supabaseTusSignedEndpoint(string $endpoint): string {
+function supabaseTusUploadEndpoint(string $endpoint): string {
     $endpoint = rtrim(trim($endpoint), '/');
     if ($endpoint === '') return '';
-    if (str_ends_with($endpoint, '/sign')) return $endpoint;
-    return $endpoint . '/sign';
+    if (str_ends_with($endpoint, '/sign')) {
+        return substr($endpoint, 0, -strlen('/sign'));
+    }
+    return $endpoint;
 }
 
 /**
@@ -198,12 +188,12 @@ function supabaseTokenIsCompactJws(string $token): bool {
 
 function supabaseTusEndpoint(): string {
     $configured = rtrim(trim(env_value('SUPABASE_TUS_ENDPOINT')), '/');
-    if ($configured !== '') return supabaseTusSignedEndpoint($configured);
+    if ($configured !== '') return supabaseTusUploadEndpoint($configured);
     $api = supabaseStorageApiBase();
     if ($api === '') return '';
     $host = (string)parse_url($api, PHP_URL_HOST);
     if (preg_match('/^([A-Za-z0-9-]+)\\.supabase\\.co$/i', $host, $m)) {
-        return supabaseTusSignedEndpoint('https://' . $m[1] . '.storage.supabase.co/storage/v1/upload/resumable');
+        return supabaseTusUploadEndpoint('https://' . $m[1] . '.storage.supabase.co/storage/v1/upload/resumable');
     }
     throw new RuntimeException('برای این Supabase URL، SUPABASE_TUS_ENDPOINT باید تنظیم شود.');
 }
