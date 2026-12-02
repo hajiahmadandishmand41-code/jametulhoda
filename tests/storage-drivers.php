@@ -58,7 +58,7 @@ $retried = supabaseStorageObjectInfoWithRetry(
     }
 );
 verifyStorage(!empty($retried['ok']) && $retried['status'] === 200, 'a temporarily invisible upload is accepted once metadata appears');
-verifyStorage($retryCalls === 3 && $retryDelays === [250000, 600000], 'the visibility check retries with bounded backoff', json_encode(['calls'=>$retryCalls,'delays'=>$retryDelays]));
+verifyStorage($retryCalls === 3 && $retryDelays === [250000, 600000], 'the visibility check retries with bounded backoff');
 $permanentCalls = 0; $permanentDelays = [];
 $permanent = supabaseStorageObjectInfoWithRetry(
     'staging/forbidden.mp4',
