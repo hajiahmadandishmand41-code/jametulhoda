@@ -107,8 +107,17 @@ try {
     if (!is_array($claim) || ($claim['expires'] ?? 0) < time() || (int)$claim['size'] !== $size) {
         $fail('مجوز این فایل متعلق به نشست جاری نیست یا منقضی شده است.', 403);
     }
-    $info = supabaseStorageObjectInfo($key);
-    if (empty($info['ok'])) $fail((string)($info['error'] ?? 'فایل مستقیم در Storage پیدا نشد.'), 404);
+    // Storage metadata can briefly lag a completed TUS commit. Retry only
+    // not-found/transport/5xx responses; permanent auth/type errors fail fast.
+    $info = supabaseStorageObjectInfoWithRetry($key);
+    if (empty($info['ok'])) {
+        $lookupStatus = (int)($info['status'] ?? 0);
+        $message = $lookupStatus === 404
+            ? 'انتقال فایل انجام شده، اما Storage هنوز آن را قابل مشاهده نکرده است. دوباره تلاش کنید؛ فایل انتخاب‌شده حفظ می‌شود.'
+            : (string)($info['error'] ?? 'بررسی فایل در Storage انجام نشد.');
+        $httpStatus = $lookupStatus === 404 ? 404 : ($lookupStatus === 0 ? 503 : 502);
+        $fail($message, $httpStatus);
+    }
 
     $remoteSize = (int)($info['size'] ?? 0);
     if ((string)($info['mime'] ?? '') !== (string)$claim['mime']) $fail('نوع فایل ذخیره‌شده با مجوز آپلود برابر نیست.',422);
