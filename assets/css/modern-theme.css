@@ -1322,3 +1322,19 @@ html[dir="rtl"] body.jhd-public-site .jhd-drawer {
   inset-inline-end: 0;
   transform: translateX(-100%);
 }
+
+/* Reserve a real left-edge slot so the mobile menu never drifts with RTL flex sizing. */
+@media (max-width: 1199.98px) {
+  body.jhd-public-site .jhd-header-row {
+    position: relative;
+    padding-left: 52px !important;
+  }
+  body.jhd-public-site .jhd-header-row > #menuToggle {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    margin: 0;
+    transform: translateY(-50%);
+    z-index: 2;
+  }
+}
