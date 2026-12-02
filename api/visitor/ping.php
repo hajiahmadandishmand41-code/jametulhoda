@@ -31,7 +31,7 @@ if ((int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 2048) {
 $origin = trim((string)($_SERVER['HTTP_ORIGIN'] ?? ''));
 if ($origin !== '') {
     $originHost = strtolower((string)parse_url($origin, PHP_URL_HOST));
-    $requestHost = strtolower((string)preg_replace('/:\\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
+    $requestHost = strtolower((string)parse_url('http://' . (string)($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST));
     if ($originHost === '' || $requestHost === '' || !hash_equals($requestHost, $originHost)) {
         $respond(403, ['ok' => false]);
     }
@@ -42,8 +42,8 @@ if (strtolower((string)($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '')) === 'cross-site'
 
 $path = $_POST['path'] ?? '';
 if (!is_string($path) || $path === '' || $path[0] !== '/'
-    || str_starts_with($path, '//') || str_contains($path, '\\\\')
-    || preg_match('~[\\x00-\\x1F\\x7F?#]~u', $path) === 1) {
+    || str_starts_with($path, '//') || str_contains($path, chr(92))
+    || preg_match('~[\x00-\x1F\x7F?#]~u', $path) === 1) {
     $respond(400, ['ok' => false]);
 }
 $path = mb_substr($path, 0, 255, 'UTF-8');
