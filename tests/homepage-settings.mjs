@@ -70,6 +70,7 @@ modified.set('homepage_layout[latest][limit]','99'); // the latest feed is cappe
 modified.set('homepage_layout[news][category]','5');
 modified.set('homepage_layout[news][show_topics]','1');
 modified.set('homepage_layout[topics][show_counts]','0');
+modified.set('map_url','https://maps.app.goo.gl/S4h5qAetMdaVDEA48');
 modified.set('home_about_strip_present','1');
 modified.set('home_about_strip[enabled]','1');
 modified.set('home_about_strip[title]','نوار معرفی آزمایشی');
@@ -86,6 +87,11 @@ try {
   check(reloaded.get('homepage_layout[news][title]')==='خبرهای منتخب آزمون' && reloaded.get('homepage_layout[news][category]')==='5','title/category persisted after reload');
   check(reloaded.get('homepage_layout[latest][limit]')==='3','latest feed count is clamped to three');
   check(reloaded.get('homepage_layout[news][show_topics]')==='1' && reloaded.get('homepage_layout[topics][show_counts]')==='0','relevant card topics/counts settings persisted');
+  check(reloaded.get('map_url')==='https://maps.app.goo.gl/S4h5qAetMdaVDEA48','school map URL is editable and persisted in site settings');
+  const about=await get('/about');
+  check(about.body.includes('https://maps.app.goo.gl/S4h5qAetMdaVDEA48') && about.body.includes('مشاهدهٔ موقعیت مدرسه روی نقشه'),'about page uses the saved school map URL');
+  const contact=await get('/contact');
+  check(contact.body.includes('https://maps.app.goo.gl/S4h5qAetMdaVDEA48') && contact.body.includes('مسیریابی با گوگل‌مپ'),'contact page uses the saved school map URL');
   const mobileSelect=originalPage.body.match(/<select[^>]*name="homepage_layout\[news\]\[mobile_mode\]"[^>]*>[\s\S]*?<\/select>/)?.[0]||'';
   const mobileOptions=[...mobileSelect.matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]);
   assert.deepEqual(mobileOptions,['same','compact','list','slider','minimal'],'mobile display options match server-supported modes');
