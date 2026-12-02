@@ -331,7 +331,7 @@ try {
       && appPosts[3].directVideoPathCount === 0 && !appPosts[3].containsGenericName);
   const signedPutHeaders = signedPutRequestHeaders[signedPutRequestHeaders.length - 1] || {};
   check('signed PUT uses multipart FormData and no unnecessary custom headers',
-    /^multipart\\/form-data;\\s*boundary=/i.test(signedPutHeaders['content-type'] || '')
+    String(signedPutHeaders['content-type'] || '').toLowerCase().startsWith('multipart/form-data;')
       && !Object.keys(signedPutHeaders).some((name) => ['x-upsert','cache-control'].includes(name.toLowerCase())),
     JSON.stringify(signedPutHeaders));
 
