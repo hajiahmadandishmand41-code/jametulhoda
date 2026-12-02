@@ -26,7 +26,6 @@ const storedObjects = new Map();
 const finalizedPaths = new Set();
 const appPosts = [];
 const prematureSaves = [];
-const preflightRequests = [];
 const signedPutRequestHeaders = [];
 
 const check = (label, ok, detail = '') => {
@@ -57,7 +56,6 @@ try {
     const headers = req.headers();
 
     if (req.method() === 'OPTIONS') {
-      preflightRequests.push({ url: req.url(), method: headers['access-control-request-method'] || '', headers: headers['access-control-request-headers'] || '' });
       return route.fulfill({ status: 204, headers: corsHeaders, body: '' });
     }
 
@@ -315,7 +313,6 @@ try {
   // represented by a verified Storage path, never sent as multipart bytes.
   const genericBytes = Buffer.from('7z\xBC\xAF\x27\x1C\x00\x04\x00', 'binary');
   const genericPath = 'staging/direct-' + (grantSequence + 1) + '.7z';
-  const preflightStart = preflightRequests.length;
   await page.goto(appOrigin + '/admin/test');
   await page.locator('input[name="attachment_files[]"]').setInputFiles({
     name: 'backup.7z', mimeType: 'application/x-7z-compressed', buffer: genericBytes,
