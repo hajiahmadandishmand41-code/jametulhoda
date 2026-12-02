@@ -76,21 +76,21 @@ try {
         'mysql' => "INSERT INTO site_visitors (visitor_hash,user_id,first_seen,last_seen,visit_count,last_path)
             VALUES (?, ?, NOW(), NOW(), 1, ?)
             ON DUPLICATE KEY UPDATE
-              user_id=COALESCE(VALUES(user_id),user_id),
+              user_id=VALUES(user_id),
               last_seen=NOW(),
               visit_count=site_visitors.visit_count+1,
               last_path=VALUES(last_path)",
         'sqlite' => "INSERT INTO site_visitors (visitor_hash,user_id,first_seen,last_seen,visit_count,last_path)
             VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1, ?)
             ON CONFLICT(visitor_hash) DO UPDATE SET
-              user_id=COALESCE(excluded.user_id,site_visitors.user_id),
+              user_id=excluded.user_id,
               last_seen=CURRENT_TIMESTAMP,
               visit_count=site_visitors.visit_count+1,
               last_path=excluded.last_path",
         default => "INSERT INTO public.site_visitors (visitor_hash,user_id,first_seen,last_seen,visit_count,last_path)
             VALUES (?, ?, NOW(), NOW(), 1, ?)
             ON CONFLICT(visitor_hash) DO UPDATE SET
-              user_id=COALESCE(EXCLUDED.user_id,site_visitors.user_id),
+              user_id=EXCLUDED.user_id,
               last_seen=NOW(),
               visit_count=site_visitors.visit_count+1,
               last_path=EXCLUDED.last_path",
