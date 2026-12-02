@@ -321,6 +321,17 @@ CREATE TABLE IF NOT EXISTS login_limits (
  limit_key VARCHAR(64) PRIMARY KEY, attempts INTEGER NOT NULL DEFAULT 0, expires_at DATETIME NOT NULL
 );
 
+-- Pseudonymous browser registry. The raw browser token/IP/user-agent are never stored.
+CREATE TABLE IF NOT EXISTS site_visitors (
+  visitor_hash CHAR(64) PRIMARY KEY,
+  user_id INTEGER NULL REFERENCES users(id) ON DELETE SET NULL,
+  first_seen DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_seen DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  visit_count INTEGER NOT NULL DEFAULT 1 CHECK (visit_count >= 1),
+  last_path VARCHAR(255) NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS site_visitors_last_seen_idx ON site_visitors(last_seen DESC);
+
 CREATE TABLE IF NOT EXISTS stored_files (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  file_key VARCHAR(500) NOT NULL UNIQUE, url VARCHAR(700) NOT NULL UNIQUE, mime TEXT NOT NULL,
