@@ -27,6 +27,7 @@ const finalizedPaths = new Set();
 const appPosts = [];
 const prematureSaves = [];
 const preflightRequests = [];
+const signedPutRequestHeaders = [];
 
 const check = (label, ok, detail = '') => {
   console.log((ok ? 'PASS ' : 'FAIL ') + label + (detail ? ' — ' + detail : ''));
@@ -63,6 +64,7 @@ try {
     if (req.method()==='PUT') signedPutAttempts++;
     const signedPutPrefix = '/object/upload/sign/site-media/';
     if (req.method() === 'PUT' && url.pathname.startsWith(signedPutPrefix)) {
+      signedPutRequestHeaders.push(headers);
       const path = url.pathname.slice(signedPutPrefix.length);
       const grant = grants.get(path);
       const multipart = req.postDataBuffer() || Buffer.alloc(0);
@@ -330,10 +332,11 @@ try {
   check('generic attachment submit contains only its verified path',
     appPosts.length === 4 && appPosts[3].directAttachmentPathCount === 1
       && appPosts[3].directVideoPathCount === 0 && !appPosts[3].containsGenericName);
-  const putPreflight = preflightRequests.slice(preflightStart).find((item) =>
-    item.method === 'PUT' && item.url.includes('/object/upload/sign/site-media/'));
-  check('signed PUT preflight has no unnecessary x-upsert or cache-control headers',
-    !!putPreflight && !/x-upsert|cache-control/i.test(putPreflight.headers), JSON.stringify(putPreflight || {}));
+  const signedPutHeaders = signedPutRequestHeaders[signedPutRequestHeaders.length - 1] || {};
+  check('signed PUT uses multipart FormData and no unnecessary custom headers',
+    /^multipart\\/form-data;\\s*boundary=/i.test(signedPutHeaders['content-type'] || '')
+      && !Object.keys(signedPutHeaders).some((name) => ['x-upsert','cache-control'].includes(name.toLowerCase())),
+    JSON.stringify(signedPutHeaders));
 
   const putsBeforeRejectedCases = signedPutAttempts;
   for(const mode of ['storage','finalize']) {
