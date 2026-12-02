@@ -97,6 +97,12 @@ $spreadsheet = storageDirectUploadDescriptor('records.xlsx');
 verifyTus($spreadsheet['kind'] === 'file' && $spreadsheet['mime'] === 'application/octet-stream' && $spreadsheet['extension'] === 'xlsx', 'Office formats beyond DOCX are accepted as downloads');
 $noExtension = storageDirectUploadDescriptor('attachment');
 verifyTus($noExtension['kind'] === 'file' && $noExtension['extension'] === 'bin', 'files without a safe extension are stored as .bin');
+$fixture = tempnam(sys_get_temp_dir(), 'jhd-upload-test-');
+if ($fixture === false) throw new RuntimeException('Cannot create generic upload fixture.');
+file_put_contents($fixture, 'generic-file-bytes');
+$validated = validateUpload($fixture, 'file', 'records.xlsx');
+verifyTus(is_array($validated) && $validated['mime'] === 'application/octet-stream' && $validated['extension'] === 'xlsx' && $validated['size'] === 18, 'generic file validation accepts unknown formats and sets a safe MIME');
+@unlink($fixture);
 
 $restore();
 echo "\n$checks resumable-upload contract checks passed\n";
