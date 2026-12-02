@@ -26,6 +26,7 @@ const storedObjects = new Map();
 const finalizedPaths = new Set();
 const appPosts = [];
 const prematureSaves = [];
+const preflightRequests = [];
 
 const check = (label, ok, detail = '') => {
   console.log((ok ? 'PASS ' : 'FAIL ') + label + (detail ? ' — ' + detail : ''));
@@ -34,8 +35,8 @@ const check = (label, ok, detail = '') => {
 
 const corsHeaders = {
   'access-control-allow-origin': appOrigin,
-  'access-control-allow-methods': 'POST,PATCH,HEAD,OPTIONS',
-  'access-control-allow-headers': 'Tus-Resumable,Upload-Length,Upload-Metadata,x-signature,x-upsert,Upload-Offset,Content-Type',
+  'access-control-allow-methods': 'POST,PUT,PATCH,HEAD,OPTIONS',
+  'access-control-allow-headers': 'Tus-Resumable,Upload-Length,Upload-Metadata,x-signature,Upload-Offset,Content-Type',
   'access-control-expose-headers': 'Location,Upload-Offset,Tus-Resumable',
   'cache-control': 'no-store',
 };
@@ -55,6 +56,7 @@ try {
     const headers = req.headers();
 
     if (req.method() === 'OPTIONS') {
+      preflightRequests.push({ url: req.url(), method: headers['access-control-request-method'] || '', headers: headers['access-control-request-headers'] || '' });
       return route.fulfill({ status: 204, headers: corsHeaders, body: '' });
     }
 
@@ -150,6 +152,7 @@ try {
         '<form action="/admin/save" method="post" enctype="multipart/form-data">' +
         '<input type="hidden" name="csrf_token" value="test-csrf-token-with-more-than-twenty-characters">' +
         '<label>ویدیوها <input type="file" name="video_files[]" accept="video/*" multiple required></label>' +
+        '<label>پیوست‌ها <input type="file" name="attachment_files[]" accept="*/*" multiple></label>' +
         '<button type="submit">ذخیره</button></form></body></html>';
       return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html });
     }
@@ -203,9 +206,12 @@ try {
         containsLargeName: bodyText.includes('filename="large-video.mp4"'),
         containsSmallName: bodyText.includes('filename="small-video.mp4"'),
         containsOnlySmallName: bodyText.includes('filename="only-small.mp4"'),
-        directPathCount: (bodyText.match(/jhd_direct\[video_files\]\[\]/g) || []).length,
+        containsGenericName: bodyText.includes('filename="backup.7z"'),
+        directVideoPathCount: (bodyText.match(/name="jhd_direct\[video_files\]\[\]"/g) || []).length,
+        directAttachmentPathCount: (bodyText.match(/name="jhd_direct\[attachment_files\]\[\]"/g) || []).length,
+        directPathCount: (bodyText.match(/name="jhd_direct\[[^\]]+\]\[\]"/g) || []).length,
       });
-      const submittedPaths = Array.from(bodyText.matchAll(/name="jhd_direct\[video_files\]\[\]"\r?\n\r?\n([^\r\n]+)/g), (match) => match[1].trim());
+      const submittedPaths = Array.from(bodyText.matchAll(/name="jhd_direct\[[^\]]+\]\[\]"\r?\n\r?\n([^\r\n]+)/g), (match) => match[1].trim());
       const allSubmittedPathsFinalized = submittedPaths.length > 0
         && submittedPaths.length === appPosts[appPosts.length - 1].directPathCount
         && submittedPaths.every((path) => finalizedPaths.has(path));
@@ -291,6 +297,31 @@ try {
       && storedObjects.get(fallbackPath)?.mode === 'signed-put'
       && storedObjects.get(fallbackPath)?.size === largeVideo.length);
   failureMode = '';
+
+  // Unknown formats such as ZIP/7Z/XLSX must also upload directly and be
+  // represented by a verified Storage path, never sent as multipart bytes.
+  const genericBytes = Buffer.from('7z\xBC\xAF\x27\x1C\x00\x04\x00', 'binary');
+  const genericPath = 'staging/direct-' + (grantSequence + 1) + '.7z';
+  const preflightStart = preflightRequests.length;
+  await page.goto(appOrigin + '/admin/test');
+  await page.locator('input[name="attachment_files[]"]').setInputFiles({
+    name: 'backup.7z', mimeType: 'application/x-7z-compressed', buffer: genericBytes,
+  });
+  await page.locator('button[type="submit"]').click();
+  await page.locator('#saved').waitFor({ timeout: 180000 });
+  check('an unknown .7z file receives the generic file grant',
+    grants.get(genericPath)?.kind === 'file' && grants.get(genericPath)?.mime === 'application/octet-stream');
+  check('an unknown .7z file is stored directly as an inert download',
+    storedObjects.get(genericPath)?.mode === 'signed-put'
+      && storedObjects.get(genericPath)?.kind === 'file'
+      && storedObjects.get(genericPath)?.size === genericBytes.length);
+  check('generic attachment submit contains only its verified path',
+    appPosts.length === 4 && appPosts[3].directAttachmentPathCount === 1
+      && appPosts[3].directVideoPathCount === 0 && !appPosts[3].containsGenericName);
+  const putPreflight = preflightRequests.slice(preflightStart).find((item) =>
+    item.method === 'PUT' && item.url.includes('/object/upload/sign/site-media/'));
+  check('signed PUT preflight has no unnecessary x-upsert or cache-control headers',
+    !!putPreflight && !/x-upsert|cache-control/i.test(putPreflight.headers), JSON.stringify(putPreflight || {}));
 
   const putsBeforeRejectedCases = signedPutAttempts;
   for(const mode of ['storage','finalize']) {
