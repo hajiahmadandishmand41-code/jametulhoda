@@ -23,6 +23,7 @@ let abortedPatchAttempts = 0;
 const grants = new Map();
 const uploads = new Map();
 const storedObjects = new Map();
+const finalizedPaths = new Set();
 const appPosts = [];
 const prematureSaves = [];
 
@@ -188,6 +189,7 @@ try {
         if (!signedObject) {
           storedObjects.set(path, { size: size, kind: grant.kind, mode: 'tus', chunks: upload.patches.slice() });
         }
+        finalizedPaths.add(path);
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, path: path, size: size }) });
       }
       return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'unknown action' }) });
@@ -203,11 +205,19 @@ try {
         containsOnlySmallName: bodyText.includes('filename="only-small.mp4"'),
         directPathCount: (bodyText.match(/jhd_direct\[video_files\]\[\]/g) || []).length,
       });
-      if (storedObjects.size !== expectedFileCount) prematureSaves.push({ bytes: body.length, finalized: storedObjects.size });
+      const submittedPaths = Array.from(bodyText.matchAll(/name="jhd_direct\\[video_files\\]\\[\\]"\\r?\\n\\r?\\n([^\\r\\n]+)/g), (match) => match[1].trim());
+      const allSubmittedPathsFinalized = submittedPaths.length > 0
+        && submittedPaths.length === appPosts[appPosts.length - 1].directPathCount
+        && submittedPaths.every((path) => finalizedPaths.has(path));
+      if (!allSubmittedPathsFinalized) prematureSaves.push({
+        bytes: body.length,
+        submittedPaths: submittedPaths,
+        finalizedCount: finalizedPaths.size,
+      });
       if (body.length > limit) {
         return route.fulfill({ status: 413, contentType: 'text/html; charset=utf-8', body: '<h1>413 Payload Too Large</h1>' });
       }
-      if (storedObjects.size !== expectedFileCount) {
+      if (!allSubmittedPathsFinalized) {
         return route.fulfill({ status: 409, contentType: 'text/html; charset=utf-8', body: '<h1>submitted before upload finished</h1>' });
       }
       return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<h1 id="saved">saved</h1>' });
