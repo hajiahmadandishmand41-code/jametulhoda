@@ -28,6 +28,7 @@ if ($jhdPublicDbReady) {
     $socialYoutube  = getSetting('social_youtube');
     $socialInstagram = getSetting('social_instagram');
     $siteAddress   = getSetting('address', SITE_ADDRESS);
+    $siteMapUrl    = safeExternalUrl((string)getSetting('map_url', SITE_MAP_URL));
     $sitePhone     = getSetting('phone', SITE_PHONE);
     $siteEmail     = getSetting('email', SITE_EMAIL);
 } else {
@@ -36,6 +37,7 @@ if ($jhdPublicDbReady) {
     $socialYoutube  = '';
     $socialInstagram = '';
     $siteAddress    = SITE_ADDRESS;
+    $siteMapUrl     = safeExternalUrl(SITE_MAP_URL);
     $sitePhone      = SITE_PHONE;
     $siteEmail      = SITE_EMAIL;
 }
@@ -95,6 +97,7 @@ $footerSections = array_merge(
                     <h5 class="footer-title">ارتباط با ما</h5>
                     <ul class="footer-contact">
                         <li><i class="bi bi-geo-alt"></i><span><?= sanitize($siteAddress) ?></span></li>
+                        <?php if ($siteMapUrl !== ''): ?><li><i class="bi bi-map"></i><a href="<?= sanitize($siteMapUrl) ?>" target="_blank" rel="noopener noreferrer">موقعیت مدرسه روی نقشه</a></li><?php endif; ?>
                         <li><i class="bi bi-telephone"></i><a href="tel:<?= sanitize($sitePhone) ?>" dir="ltr"><?= sanitize($sitePhone) ?></a></li>
                         <li><i class="bi bi-envelope"></i><a href="mailto:<?= sanitize($siteEmail) ?>" dir="ltr"><?= sanitize($siteEmail) ?></a></li>
                     </ul>
