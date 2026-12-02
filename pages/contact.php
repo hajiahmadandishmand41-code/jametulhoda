@@ -215,6 +215,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="col-lg-5">
                 <div class="contact-info-box p-4 bg-soft rounded-xl h-100">
                     <h4 class="fw-bold mb-4"><i class="bi bi-info-circle ms-2 text-gold"></i>اطلاعات تماس</h4>
+                    <?php $contactMapUrl = safeExternalUrl((string)getSetting('map_url', SITE_MAP_URL)); ?>
 
                     <div class="contact-item d-flex align-items-start gap-3 mb-4">
                         <div class="contact-icon-box">
@@ -223,6 +224,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <div>
                             <div class="fw-bold mb-1">آدرس</div>
                             <div class="text-muted"><?= sanitize(getSetting('address', SITE_ADDRESS)) ?></div>
+                        <?php if ($contactMapUrl !== ''): ?><a class="btn btn-sm btn-outline-primary mt-2" href="<?= sanitize($contactMapUrl) ?>" target="_blank" rel="noopener noreferrer"><i class="bi bi-map ms-1"></i>مسیریابی با گوگل‌مپ</a><?php endif; ?>
                         </div>
                     </div>
 
