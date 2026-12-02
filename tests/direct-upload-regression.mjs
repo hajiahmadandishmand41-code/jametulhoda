@@ -19,9 +19,11 @@ let grantSequence = 0;
 let failureMode = '';
 let signedPutAttempts = 0;
 let uploadSequence = 0;
+let abortedPatchAttempts = 0;
 const grants = new Map();
 const uploads = new Map();
 const storedObjects = new Map();
+const finalizedPaths = new Set();
 const appPosts = [];
 const prematureSaves = [];
 
@@ -57,6 +59,22 @@ try {
     }
 
     if (req.method()==='PUT') signedPutAttempts++;
+    const signedPutPrefix = '/object/upload/sign/site-media/';
+    if (req.method() === 'PUT' && url.pathname.startsWith(signedPutPrefix)) {
+      const path = url.pathname.slice(signedPutPrefix.length);
+      const grant = grants.get(path);
+      const bytes = req.postDataBuffer() || Buffer.alloc(0);
+      if (!grant || url.searchParams.get('token') !== grant.token || bytes.length !== grant.size) {
+        return route.fulfill({ status: 403, headers: corsHeaders, body: 'invalid signed PUT grant' });
+      }
+      storedObjects.set(path, { size: bytes.length, kind: grant.kind, mode: 'signed-put', chunks: [] });
+      return route.fulfill({
+        status: 200,
+        headers: { ...corsHeaders, 'content-type': 'application/json' },
+        body: JSON.stringify({ Key: path }),
+      });
+    }
+
     if (url.pathname === '/storage/v1/upload/resumable' && req.method() === 'POST') {
       if(failureMode==='storage') return route.fulfill({status:403,headers:corsHeaders,body:'quota or policy rejected upload'});
       const metadata = {};
@@ -72,15 +90,20 @@ try {
       }
       const uploadId = String(++uploadSequence);
       uploads.set(uploadId, { path: metadata.objectName, size: grant.size, offset: 0, bytes: 0, patches: [] });
+      const resumableKey = Buffer.from(metadata.bucketName + '/' + metadata.objectName).toString('base64url');
       return route.fulfill({
         status: 201,
-        headers: { ...corsHeaders, 'tus-resumable': '1.0.0', location: endpoint + '/' + uploadId },
+        headers: { ...corsHeaders, 'tus-resumable': '1.0.0', location: endpoint + '/' + resumableKey + '/' + uploadId },
         body: '',
       });
     }
 
-    const uploadMatch = url.pathname.match(/\/storage\/v1\/upload\/resumable\/(\d+)$/);
+    const uploadMatch = url.pathname.match(/\/storage\/v1\/upload\/resumable\/[^/]+\/(\d+)$/);
     if (uploadMatch && req.method() === 'PATCH') {
+      if (failureMode === 'patch-network') {
+        abortedPatchAttempts++;
+        return route.abort('failed');
+      }
       const upload = uploads.get(uploadMatch[1]);
       const offset = Number(headers['upload-offset']);
       const chunk = req.postDataBuffer() || Buffer.alloc(0);
@@ -148,7 +171,7 @@ try {
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ ok: true, ...grant, signed_url:storageOrigin+'/object/upload/sign/'+grant.path, tus_endpoint: endpoint, public_url: 'https://test-project.supabase.co/storage/v1/object/public/site-media/' + path }),
+          body: JSON.stringify({ ok: true, ...grant, signed_url:storageOrigin+'/object/upload/sign/site-media/'+grant.path+'?token='+encodeURIComponent(grant.token), tus_endpoint: endpoint, public_url: 'https://test-project.supabase.co/storage/v1/object/public/site-media/' + path }),
         });
       }
       if (form.get('action') === 'finalize') {
@@ -156,11 +179,17 @@ try {
         const path = form.get('path');
         const grant = grants.get(path);
         const upload = Array.from(uploads.values()).find((item) => item.path === path);
+        const signedObject = storedObjects.get(path);
         const size = Number(form.get('size'));
-        if (!grant || !upload || upload.offset !== grant.size || size !== grant.size) {
+        if (!grant || size !== grant.size
+            || (signedObject && signedObject.size !== grant.size)
+            || (!signedObject && (!upload || upload.offset !== grant.size))) {
           return route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'file not completely stored' }) });
         }
-        storedObjects.set(path, { size: size, kind: grant.kind, chunks: upload.patches.slice() });
+        if (!signedObject) {
+          storedObjects.set(path, { size: size, kind: grant.kind, mode: 'tus', chunks: upload.patches.slice() });
+        }
+        finalizedPaths.add(path);
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, path: path, size: size }) });
       }
       return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'unknown action' }) });
@@ -173,13 +202,22 @@ try {
         bytes: body.length,
         containsLargeName: bodyText.includes('filename="large-video.mp4"'),
         containsSmallName: bodyText.includes('filename="small-video.mp4"'),
+        containsOnlySmallName: bodyText.includes('filename="only-small.mp4"'),
         directPathCount: (bodyText.match(/jhd_direct\[video_files\]\[\]/g) || []).length,
       });
-      if (storedObjects.size !== expectedFileCount) prematureSaves.push({ bytes: body.length, finalized: storedObjects.size });
+      const submittedPaths = Array.from(bodyText.matchAll(/name="jhd_direct\[video_files\]\[\]"\r?\n\r?\n([^\r\n]+)/g), (match) => match[1].trim());
+      const allSubmittedPathsFinalized = submittedPaths.length > 0
+        && submittedPaths.length === appPosts[appPosts.length - 1].directPathCount
+        && submittedPaths.every((path) => finalizedPaths.has(path));
+      if (!allSubmittedPathsFinalized) prematureSaves.push({
+        bytes: body.length,
+        submittedPaths: submittedPaths,
+        finalizedCount: finalizedPaths.size,
+      });
       if (body.length > limit) {
         return route.fulfill({ status: 413, contentType: 'text/html; charset=utf-8', body: '<h1>413 Payload Too Large</h1>' });
       }
-      if (storedObjects.size !== expectedFileCount) {
+      if (!allSubmittedPathsFinalized) {
         return route.fulfill({ status: 409, contentType: 'text/html; charset=utf-8', body: '<h1>submitted before upload finished</h1>' });
       }
       return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<h1 id="saved">saved</h1>' });
@@ -218,6 +256,43 @@ try {
   check('TUS actually transferred the full file lengths by chunks', Array.from(uploads.values()).every((item) => item.offset === item.size && item.bytes === item.size && item.patches.length > 0), JSON.stringify(Array.from(uploads.values()).map((u) => ({ path: u.path, size: u.size, chunks: u.patches }))));
   check('test covers multi-file input on a mobile viewport', wasMultipleInput && page.viewportSize()?.width === 390, 'multiple + 390px viewport');
   console.log('\nDirect upload regression: ' + storedObjects.size + '/' + expectedFileCount + ' files stored; final request ' + (appPosts[0] ? appPosts[0].bytes : 0) + ' bytes.');
+
+  // A lone file below the old 3.5 MiB threshold must also bypass PHP/Vercel.
+  const smallOnlyPath = 'staging/direct-' + (grantSequence + 1) + '.mp4';
+  const putsBeforeSmallOnly = signedPutAttempts;
+  await page.goto(appOrigin + '/admin/test');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'only-small.mp4', mimeType: 'video/mp4', buffer: smallVideo,
+  });
+  await page.locator('button[type="submit"]').click();
+  await page.locator('#saved').waitFor({ timeout: 180000 });
+  check('a lone small file is uploaded directly to Storage',
+    signedPutAttempts === putsBeforeSmallOnly + 1
+      && storedObjects.get(smallOnlyPath)?.mode === 'signed-put'
+      && storedObjects.get(smallOnlyPath)?.size === smallVideo.length);
+  check('small-only form submits only its verified Storage path',
+    appPosts.length === 2 && appPosts[1].directPathCount === 1 && !appPosts[1].containsOnlySmallName);
+
+  // If TUS cannot send its first chunk and Storage confirms offset zero,
+  // the browser safely falls back to the signed PUT URL.
+  failureMode = 'patch-network';
+  const fallbackPath = 'staging/direct-' + (grantSequence + 1) + '.mp4';
+  const putsBeforeFallback = signedPutAttempts;
+  const abortsBeforeFallback = abortedPatchAttempts;
+  await page.goto(appOrigin + '/admin/test');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'large-video.mp4', mimeType: 'video/mp4', buffer: largeVideo,
+  });
+  await page.locator('button[type="submit"]').click();
+  await page.locator('#saved').waitFor({ timeout: 180000 });
+  check('TUS network failure at byte zero falls back to signed direct PUT',
+    abortedPatchAttempts > abortsBeforeFallback
+      && signedPutAttempts === putsBeforeFallback + 1
+      && storedObjects.get(fallbackPath)?.mode === 'signed-put'
+      && storedObjects.get(fallbackPath)?.size === largeVideo.length);
+  failureMode = '';
+
+  const putsBeforeRejectedCases = signedPutAttempts;
   for(const mode of ['storage','finalize']) {
     failureMode=mode;
     const postsBefore=appPosts.length;
@@ -229,7 +304,7 @@ try {
     check(mode+' failure retains selected file and permits retry',await page.locator('input[type="file"]').evaluate(el=>el.files.length===1) && await page.locator('button[type="submit"]').isEnabled());
     check(mode+' failure never pretends file verification succeeded',await page.locator('input[name^="jhd_direct"]').count()===0);
   }
-  check('policy/quota rejection never triggers duplicate signed PUT',signedPutAttempts===0);
+  check('policy/quota rejection never triggers signed PUT fallback', signedPutAttempts === putsBeforeRejectedCases);
   await context.close();
 } finally {
   await browser.close();
