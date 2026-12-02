@@ -41,6 +41,19 @@ async function save(params) {
 let home=await get('/');
 check(home.response.status===200 && !home.body.includes('class="jhd-about"') && !home.body.includes('معرفی مدرسه'),'no obsolete homepage introduction');
 check(home.body.includes('jhd-about-strip--green'),'compact homepage identity strip defaults to forest green');
+const visitBody=new URLSearchParams({path:'/news'}).toString();
+const visitOrigin=new URL(base).origin;
+const firstVisit=await get('/api/visitor/ping',{method:'POST',headers:{'Origin':visitOrigin,'Sec-Fetch-Site':'same-origin','Content-Type':'application/x-www-form-urlencoded'},body:visitBody});
+check(firstVisit.response.status===200 && firstVisit.body.includes('"ok":true'),'anonymous browser visit is stored');
+const visitorId=jar.get('jhd_vid')||'';
+check(/^[a-f0-9]{64}$/.test(visitorId),'browser receives a random 256-bit visitor identifier');
+const secondVisit=await get('/api/visitor/ping',{method:'POST',headers:{'Origin':visitOrigin,'Sec-Fetch-Site':'same-origin','Content-Type':'application/x-www-form-urlencoded'},body:visitBody});
+check(secondVisit.response.status===200 && jar.get('jhd_vid')===visitorId,'repeat page visit increments the same browser record without rotating its ID');
+const foreignOrigin=await get('/api/visitor/ping',{method:'POST',headers:{'Origin':'https://untrusted.invalid','Sec-Fetch-Site':'cross-site','Content-Type':'application/x-www-form-urlencoded'},body:visitBody});
+check(foreignOrigin.response.status===403,'cross-origin visitor recording is rejected');
+const malformedPath=await get('/api/visitor/ping',{method:'POST',headers:{'Origin':visitOrigin,'Sec-Fetch-Site':'same-origin','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({path:'//untrusted.invalid'}).toString()});
+check(malformedPath.response.status===400,'protocol-relative visitor paths are rejected');
+
 for(const key of ['latest','popular']) {
   const section=home.body.match(new RegExp(`<section[^>]*data-home-section="${key}"[\\s\\S]*?<\\/section>`))?.[0]||'';
   check((section.match(/<article\b/g)||[]).length<=3,'max three '+key);
