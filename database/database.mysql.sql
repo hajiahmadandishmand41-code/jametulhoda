@@ -496,3 +496,17 @@ CREATE TABLE IF NOT EXISTS content_comments (
   CONSTRAINT content_comments_user_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT content_comments_parent_fk FOREIGN KEY (parent_id) REFERENCES content_comments(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Pseudonymous browser registry; raw IP, user-agent and browser token are not stored.
+CREATE TABLE IF NOT EXISTS site_visitors (
+  visitor_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  user_id INT NULL,
+  first_seen DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_seen DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  visit_count BIGINT UNSIGNED NOT NULL DEFAULT 1,
+  last_path VARCHAR(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (visitor_hash),
+  KEY site_visitors_last_seen_idx (last_seen),
+  CONSTRAINT site_visitors_user_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
