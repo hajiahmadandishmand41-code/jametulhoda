@@ -82,6 +82,30 @@ check('/admin redirects to the login page', /\/login/.test(admin.headers.get('lo
 const adminDash = await get('/admin/dashboard');
 check('/admin/dashboard is closed to anonymous visitors', [301, 302, 303, 307].includes(adminDash.status), `status=${adminDash.status}`);
 
+// ─── privacy-minimal browser visit registry ─────────────────────────────────
+const publicHome = await get('/');
+check('homepage loads the first-party visit collector', /visitor-tracking\\.js/.test(await publicHome.text()));
+const visitorPost = async (headers = {}) => fetch(base + '/api/visitor/ping', {
+  method: 'POST',
+  redirect: 'manual',
+  headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base, 'sec-fetch-site': 'same-origin', ...headers },
+  body: new URLSearchParams({ path: '/news' }).toString(),
+});
+const firstVisit = await visitorPost();
+const visitorCookie = (firstVisit.headers.get('set-cookie') || '').split(';')[0];
+check('browser visit endpoint stores a visit successfully', firstVisit.status === 200, `status=${firstVisit.status}`);
+check('first visit receives a random 256-bit browser identifier', /^jhd_vid=[a-f0-9]{64}$/.test(visitorCookie), visitorCookie.slice(0, 16));
+const secondVisit = await visitorPost({ cookie: visitorCookie });
+check('same browser can record another visit', secondVisit.status === 200, `status=${secondVisit.status}`);
+check('same browser keeps its identifier instead of creating another one', !(secondVisit.headers.get('set-cookie') || '').includes('jhd_vid='), secondVisit.headers.get('set-cookie') || 'no cookie rotation');
+const visitorPage = await get('/', { cookie: visitorCookie });
+check('anonymous visitor ID does not create an authenticated session', !/jamiat_session/.test(visitorPage.headers.get('set-cookie') || ''));
+const malformedVisit = await fetch(base + '/api/visitor/ping', {
+  method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base },
+  body: new URLSearchParams({ path: '//example.invalid' }).toString(),
+});
+check('visitor endpoint rejects a protocol-relative path', malformedVisit.status === 400, `status=${malformedVisit.status}`);
+
 // ─── a returning visitor who carries a cookie still gets their session ──────
 const withCookie = await get('/', cookie ? { cookie } : {});
 check('/ with a session cookie still responds 200', withCookie.status === 200, `status=${withCookie.status}`);
