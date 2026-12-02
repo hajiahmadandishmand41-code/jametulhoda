@@ -205,7 +205,7 @@ try {
         containsOnlySmallName: bodyText.includes('filename="only-small.mp4"'),
         directPathCount: (bodyText.match(/jhd_direct\[video_files\]\[\]/g) || []).length,
       });
-      const submittedPaths = Array.from(bodyText.matchAll(/name="jhd_direct\\[video_files\\]\\[\\]"\\r?\\n\\r?\\n([^\\r\\n]+)/g), (match) => match[1].trim());
+      const submittedPaths = Array.from(bodyText.matchAll(/name="jhd_direct\[video_files\]\[\]"\r?\n\r?\n([^\r\n]+)/g), (match) => match[1].trim());
       const allSubmittedPathsFinalized = submittedPaths.length > 0
         && submittedPaths.length === appPosts[appPosts.length - 1].directPathCount
         && submittedPaths.every((path) => finalizedPaths.has(path));
