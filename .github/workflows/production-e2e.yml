@@ -113,7 +113,8 @@ jobs:
         env:
           TEST_BASE_URL: ${{ steps.deployment.outputs.url }}
           PROBE_THROTTLE_MS: '400'
-          PROBE_MAX_REQUESTS: '22'
+          PROBE_MAX_REQUESTS: '26'
+          SUPABASE_STORAGE_ORIGIN: 'https://qlqytmeqgaugikfmrpvh.storage.supabase.co'
         shell: bash
         run: |
           set -uo pipefail
