@@ -102,6 +102,10 @@ $avif = storageDirectUploadDescriptor('poster.avif');
 verifyTus($avif['kind'] === 'image' && $avif['mime'] === 'image/avif', 'AVIF is classified with image/avif MIME');
 $spreadsheet = storageDirectUploadDescriptor('records.xlsx');
 verifyTus($spreadsheet['kind'] === 'file' && $spreadsheet['mime'] === 'application/octet-stream' && $spreadsheet['extension'] === 'xlsx', 'Office formats beyond DOCX are accepted as downloads');
+foreach (['php','phtml','phar','php3','php4','php5','php7','phps','cgi'] as $extension) {
+    $key = 'posts/shell.' . $extension;
+    verifyTus(storageKey($key) === '', 'server-executable storage suffix .' . $extension . ' is rejected');
+}
 $noExtension = storageDirectUploadDescriptor('attachment');
 verifyTus($noExtension['kind'] === 'file' && $noExtension['extension'] === 'bin', 'files without a safe extension are stored as .bin');
 $fixture = tempnam(sys_get_temp_dir(), 'jhd-upload-test-');

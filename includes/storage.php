@@ -79,6 +79,9 @@ function storageKey(string $value): string {
                 UPLOAD_IMAGES,UPLOAD_AUDIO,UPLOAD_VIDEO,UPLOAD_DOCUMENTS];
     if (!in_array(explode('/', $value)[0], $folders, true)) return '';
     if (!preg_match('~^(?:[a-zA-Z0-9_-]+/)+[a-zA-Z0-9_-]+\.[a-z0-9]{1,16}$~Di', $value) || str_contains($value, '..')) return '';
+    // Never allow PHP-capable extensions into public or legacy storage paths.
+    $extension = strtolower((string)pathinfo($value, PATHINFO_EXTENSION));
+    if (in_array($extension, ['php','phtml','phar','php3','php4','php5','php7','phps','cgi'], true)) return '';
     return $value;
 }
 
@@ -475,13 +478,13 @@ function storageUrl(string $key): string {
 function storageDownloadUrl(string $key, string $filename = ''): string {
     $url = storageUrl($key);
     if (storageDriver() !== 'supabase') return $url;
-    $filename = trim(str_replace(["\\\\", "\\0"], ['/', ''], $filename));
-    $filename = basename($filename);
-    $filename = preg_replace('/[\\\\x00-\\\\x1F\\\\x7F"\\\\\\\\]/u', '', $filename) ?? '';
+    // Never allow a client-supplied name to introduce a path or header controls.
+    $filename = str_replace(["\\", "/", "\0"], ['_', '_', ''], $filename);
+    $filename = basename(trim($filename));
+    $filename = preg_replace('/[\x00-\x1F\x7F"]/', '', $filename) ?? '';
     if ($filename === '') $filename = basename($key);
     return $url . '?download=' . rawurlencode($filename);
 }
-
 /**
  * The persistent storage backend that is actually usable in this deployment.
  *
