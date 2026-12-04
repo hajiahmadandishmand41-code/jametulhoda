@@ -153,9 +153,8 @@ try {
 
     const uploadMatch = url.pathname.match(/\/storage\/v1\/upload\/resumable\/sign\/[^/]+\/(\d+)$/);
     if (uploadMatch && req.method() === 'PATCH') {
-      if (failureMode === 'patch-network' || (failureMode === 'patch-network-once' && !patchNetworkOnceUsed)) {
+      if (failureMode === 'patch-network') {
         abortedPatchAttempts++;
-        if (failureMode === 'patch-network-once') patchNetworkOnceUsed = true;
         return route.abort('failed');
       }
       const upload = uploads.get(uploadMatch[1]);
@@ -164,9 +163,16 @@ try {
       if (!upload || offset !== upload.offset || chunk.length < 1 || upload.offset + chunk.length > upload.size) {
         return route.fulfill({ status: 409, headers: corsHeaders, body: 'invalid offset' });
       }
+      // Simulate the dangerous mobile case: Storage commits the chunk, but the
+      // response is lost before the browser receives the new Upload-Offset.
       upload.offset += chunk.length;
       upload.bytes += chunk.length;
       upload.patches.push(chunk.length);
+      if (failureMode === 'patch-network-once' && !patchNetworkOnceUsed) {
+        patchNetworkOnceUsed = true;
+        abortedPatchAttempts++;
+        return route.abort('failed');
+      }
       return route.fulfill({
         status: 204,
         headers: { ...corsHeaders, 'tus-resumable': '1.0.0', 'upload-offset': String(upload.offset) },
