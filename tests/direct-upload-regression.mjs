@@ -57,6 +57,13 @@ try {
     viewport: { width: 390, height: 844 },
   });
   const page = await context.newPage();
+  const browserDiagnostics = [];
+  page.on('pageerror', (error) => browserDiagnostics.push('pageerror: ' + error.message));
+  page.on('requestfailed', (request) => browserDiagnostics.push('requestfailed: ' + request.method() + ' ' + request.url() + ' ' + (request.failure()?.errorText || '')));
+  page.on('response', (response) => {
+    if (response.status() >= 400) browserDiagnostics.push('HTTP ' + response.status() + ' ' + response.request().method() + ' ' + response.url());
+  });
+
 
   await page.route(storageOrigin + '/**', async (route) => {
     const req = route.request();
@@ -262,7 +269,12 @@ try {
   ]);
   check('mobile browser test uses a video larger than Vercel body cap', largeVideo.length > limit, String(largeVideo.length) + ' bytes');
   await page.locator('button[type="submit"]').click();
-  await page.locator('#saved').waitFor({ timeout: 180000 });
+  try {
+    await page.locator('#saved').waitFor({ timeout: 30000 });
+  } catch (error) {
+    const status = await page.locator('[data-jhd-direct-status-global]').innerText().catch(() => '(no upload status panel)');
+    throw new Error('Direct upload browser regression did not complete. Status: ' + status.slice(0, 2000) + '; network: ' + browserDiagnostics.slice(-30).join(' | ') + '; original: ' + error.message);
+  }
 
   check('all selected files were uploaded directly and finalized', storedObjects.size === expectedFileCount, storedObjects.size + '/' + expectedFileCount);
   check('13 MiB video was stored in fake Supabase object store', storedObjects.get('staging/direct-1.mp4')?.size === largeVideo.length, String(largeVideo.length) + ' bytes');
