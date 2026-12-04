@@ -6,6 +6,9 @@ import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 
 const directScript = fs.readFileSync(new URL('../assets/js/supabase-direct-upload.js', import.meta.url), 'utf8');
+if (!/xhr\\.upload\\.addEventListener\\(['"]progress['"]/.test(directScript)) {
+  throw new Error('XHR upload progress listener is required for signed PUT and TUS PATCH.');
+}
 const optimizeScript = fs.readFileSync(new URL('../assets/js/upload-optimize.js', import.meta.url), 'utf8');
 const fixtureVideo = fs.readFileSync(new URL('./fixtures/video.mp4', import.meta.url));
 const limit = 4.5 * 1024 * 1024;

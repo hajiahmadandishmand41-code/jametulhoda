@@ -56,8 +56,13 @@ function storageKey(string $value): string {
     if (str_starts_with($value, $root)) $value = substr($value, strlen($root));
     if (str_starts_with($value, UPLOAD_DIR)) $value = 'uploads/' . substr($value, strlen(UPLOAD_DIR));
     $supabasePublicBase = supabaseStoragePublicBaseUrl();
-    if ($supabasePublicBase !== '' && str_starts_with($value, $supabasePublicBase . '/')) $value = substr($value, strlen($supabasePublicBase) + 1);
-    elseif (str_starts_with($value, UPLOAD_BASE_URL . '/')) $value = substr($value, strlen(UPLOAD_BASE_URL) + 1);
+    if ($supabasePublicBase !== '' && str_starts_with($value, $supabasePublicBase . '/')) {
+        $value = substr($value, strlen($supabasePublicBase) + 1);
+        $value = explode('?', $value, 2)[0];
+        $value = explode('#', $value, 2)[0];
+    } elseif (str_starts_with($value, UPLOAD_BASE_URL . '/')) {
+        $value = substr($value, strlen(UPLOAD_BASE_URL) + 1);
+    }
     elseif (str_starts_with($value, BASE_PATH . '/uploads/')) $value = substr($value, strlen(BASE_PATH . '/uploads/'));
     elseif (str_starts_with($value, '/uploads/')) $value = substr($value, 9);
     elseif (str_starts_with($value, 'uploads/')) $value = substr($value, 8);
@@ -73,7 +78,7 @@ function storageKey(string $value): string {
                 'audio','video','audios','videos',
                 UPLOAD_IMAGES,UPLOAD_AUDIO,UPLOAD_VIDEO,UPLOAD_DOCUMENTS];
     if (!in_array(explode('/', $value)[0], $folders, true)) return '';
-    if (!preg_match('~^(?:[a-zA-Z0-9_-]+/)+[a-zA-Z0-9_-]+\.(?:jpg|jpeg|png|gif|webp|mp3|ogg|wav|m4a|mp4|webm|mov|mkv|pdf|doc|docx)$~D', $value) || str_contains($value, '..')) return '';
+    if (!preg_match('~^(?:[a-zA-Z0-9_-]+/)+[a-zA-Z0-9_-]+\.[a-z0-9]{1,16}$~Di', $value) || str_contains($value, '..')) return '';
     return $value;
 }
 
@@ -376,7 +381,10 @@ function adoptDirectUpload(string $stagingReference, string $kind, string $folde
     if (!empty($claim['adopted'])) {
         $existing = (string)$claim['adopted'];
         $info = supabaseStorageObjectInfo($existing);
-        return !empty($info['ok']) && (int)$info['size'] === (int)$claim['size'] ? storageUrl($existing) : '';
+        if (empty($info['ok']) || (int)$info['size'] !== (int)$claim['size']) return '';
+        $existingUrl = storageUrl($existing);
+        $displayName = $originalName !== '' ? $originalName : (string)($claim['name'] ?? basename($existing));
+        return $kind === 'file' ? storageDownloadUrl($existing, $displayName) : $existingUrl;
     }
     $pending = getDB()->prepare('SELECT 1 FROM pending_uploads WHERE reference=? LIMIT 1');
     $pending->execute([storageUrl($staging)]);
@@ -395,7 +403,7 @@ function adoptDirectUpload(string $stagingReference, string $kind, string $folde
         if ($mime !== 'application/octet-stream') return '';
     } else {
         $mimeAllowed = [
-            'image'=>['image/jpeg','image/png','image/gif','image/webp'],
+            'image'=>['image/jpeg','image/png','image/gif','image/webp','image/avif'],
             'audio'=>['audio/mpeg','audio/ogg','audio/wav','audio/x-wav','audio/mp4','audio/x-m4a'],
             'video'=>['video/mp4','video/webm','video/ogg','video/quicktime','video/x-matroska'],
             'pdf'=>['application/pdf'],
@@ -406,6 +414,8 @@ function adoptDirectUpload(string $stagingReference, string $kind, string $folde
 
     $finalKey = $folder . '/' . bin2hex(random_bytes(20)) . '.' . $ext;
     $url = storageUrl($finalKey);
+    $displayName = $originalName !== '' ? $originalName : (string)($claim['name'] ?? basename($staging));
+    $storedUrl = $kind === 'file' ? storageDownloadUrl($finalKey, $displayName) : $url;
     // Durable write-ahead lease survives a content transaction rollback/crash.
     // Never move bytes first and discover afterwards that journalling failed.
     try {
@@ -415,13 +425,13 @@ function adoptDirectUpload(string $stagingReference, string $kind, string $folde
     $destination = supabaseStorageObjectInfo($finalKey);
     if (empty($destination['ok']) || (int)$destination['size'] !== (int)$claim['size'] || !storageUrlIsPublic($url)) return '';
     try {
-        getDB()->prepare('INSERT INTO stored_files (file_key,url,mime,size) VALUES (?,?,?,?)')->execute([$finalKey,$url,$mime,(int)$info['size']]);
+        getDB()->prepare('INSERT INTO stored_files (file_key,url,mime,size) VALUES (?,?,?,?)')->execute([$finalKey,$storedUrl,$mime,(int)$info['size']]);
         getDB()->prepare('DELETE FROM pending_uploads WHERE reference=?')->execute([storageUrl($staging)]);
         $scope =& contentUploadScope();
         if ($scope['active']) $scope['completed'][] = $url;
         if (!$scope['active']) getDB()->prepare('DELETE FROM pending_uploads WHERE reference=?')->execute([$url]);
         $_SESSION['direct_uploads'][$staging]['adopted'] = $finalKey;
-        return $url;
+        return $storedUrl;
     } catch (Throwable $e) {
         // The final object is now unreferenced; queue it for the ordinary storage GC.
         try { getDB()->prepare('INSERT INTO storage_deletions (reference) VALUES (?) ON CONFLICT DO NOTHING')->execute([$url]); } catch (Throwable) {}
@@ -459,6 +469,17 @@ function storageUrl(string $key): string {
         return supabaseStoragePublicBaseUrl() . '/' . implode('/', array_map('rawurlencode', explode('/', $safe)));
     }
     return UPLOAD_BASE_URL . '/' . implode('/', array_map('rawurlencode', explode('/', $safe)));
+}
+
+/** Force generic binary attachments to download instead of render inline. */
+function storageDownloadUrl(string $key, string $filename = ''): string {
+    $url = storageUrl($key);
+    if (storageDriver() !== 'supabase') return $url;
+    $filename = trim(str_replace(["\\\\", "\\0"], ['/', ''], $filename));
+    $filename = basename($filename);
+    $filename = preg_replace('/[\\\\x00-\\\\x1F\\\\x7F"\\\\\\\\]/u', '', $filename) ?? '';
+    if ($filename === '') $filename = basename($key);
+    return $url . '?download=' . rawurlencode($filename);
 }
 
 /**
@@ -796,6 +817,7 @@ function storageDirectUploadDescriptor(string $name): array {
         'jpg'=>['kind'=>'image','mime'=>'image/jpeg'], 'jpeg'=>['kind'=>'image','mime'=>'image/jpeg'],
         'png'=>['kind'=>'image','mime'=>'image/png'], 'gif'=>['kind'=>'image','mime'=>'image/gif'],
         'webp'=>['kind'=>'image','mime'=>'image/webp'],
+        'avif'=>['kind'=>'image','mime'=>'image/avif'],
         'mp3'=>['kind'=>'audio','mime'=>'audio/mpeg'], 'ogg'=>['kind'=>'audio','mime'=>'audio/ogg'],
         'wav'=>['kind'=>'audio','mime'=>'audio/wav'], 'm4a'=>['kind'=>'audio','mime'=>'audio/mp4'],
         'mp4'=>['kind'=>'video','mime'=>'video/mp4'], 'webm'=>['kind'=>'video','mime'=>'video/webm'],
@@ -818,7 +840,7 @@ function validateUpload(string $path, string $kind, string $originalName = ''): 
         return ['mime'=>'application/octet-stream','extension'=>$descriptor['extension'],'size'=>$size];
     }
     $maps = [
-        'image'=>['image/jpeg'=>'jpg','image/png'=>'png','image/gif'=>'gif','image/webp'=>'webp'],
+        'image'=>['image/jpeg'=>'jpg','image/png'=>'png','image/gif'=>'gif','image/webp'=>'webp','image/avif'=>'avif'],
         'audio'=>['audio/mpeg'=>'mp3','audio/ogg'=>'ogg','audio/wav'=>'wav','audio/x-wav'=>'wav','audio/mp4'=>'m4a','audio/x-m4a'=>'m4a'],
         'video'=>['video/mp4'=>'mp4','video/webm'=>'webm','video/ogg'=>'ogg','video/quicktime'=>'mov','video/x-matroska'=>'mkv'],
         'pdf'=>['application/pdf'=>'pdf'],

@@ -65,7 +65,7 @@ try {
         getDB()->prepare("INSERT INTO pending_uploads (reference, not_before) VALUES (?, NOW()+INTERVAL '24 hours') ON CONFLICT DO NOTHING")
             ->execute([$public]);
 
-        $_SESSION['direct_uploads'][$key] = ['size'=>$size, 'kind'=>$kind, 'mime'=>$mime, 'expires'=>time()+7200, 'verified'=>false];
+        $_SESSION['direct_uploads'][$key] = ['name'=>$name, 'size'=>$size, 'kind'=>$kind, 'mime'=>$mime, 'expires'=>time()+7200, 'verified'=>false];
         echo json_encode([
             'request_id' => basename($key),
             'mime' => $mime,

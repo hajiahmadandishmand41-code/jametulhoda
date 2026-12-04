@@ -93,6 +93,13 @@ $video = storageDirectUploadDescriptor('lecture.mp4');
 verifyTus($video['kind'] === 'video' && $video['mime'] === 'video/mp4', 'MP4 uses the video content type');
 $archive = storageDirectUploadDescriptor('backup.7z');
 verifyTus($archive['kind'] === 'file' && $archive['mime'] === 'application/octet-stream' && $archive['extension'] === '7z', 'unknown archive formats are preserved as safe downloads');
+$attachmentExtensions = ['zip','rar','7z','xls','xlsx','ppt','pptx','csv','txt','svg','html','js','bin'];
+foreach ($attachmentExtensions as $extension) {
+    $key = 'staging/' . str_repeat('a', 48) . '.' . $extension;
+    verifyTus(storageKey($key) === $key, 'Storage key accepts safe attachment extension .' . $extension);
+}
+$avif = storageDirectUploadDescriptor('poster.avif');
+verifyTus($avif['kind'] === 'image' && $avif['mime'] === 'image/avif', 'AVIF is classified with image/avif MIME');
 $spreadsheet = storageDirectUploadDescriptor('records.xlsx');
 verifyTus($spreadsheet['kind'] === 'file' && $spreadsheet['mime'] === 'application/octet-stream' && $spreadsheet['extension'] === 'xlsx', 'Office formats beyond DOCX are accepted as downloads');
 $noExtension = storageDirectUploadDescriptor('attachment');
