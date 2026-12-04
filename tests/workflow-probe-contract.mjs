@@ -15,8 +15,9 @@ assert.match(probe, /process\.exit\(failed\.length \? 1 : 78\)/, 'WAF or request
 assert.match(probe, /vercel security checkpoint|vercel attack challenge/i, 'recognize Vercel challenge responses');
 assert.match(probe, /Supabase CORS permits the direct signed PUT headers/, 'probe the actual signed PUT preflight');
 assert.match(probe, /SUPABASE_STORAGE_ORIGIN/, 'Storage CORS probe must be pointed at the project Storage host');
+assert.match(workflow, /PROBE_SITE_ORIGIN: 'https:\/\/jametulhoda\.vercel\.app'/, 'check CORS for the actual public site origin');
 assert.doesNotMatch(probe, /process\.exit\(0\).*challenge/i, 'never turn a WAF interruption into a successful probe');
 assert.doesNotMatch(probe, /\/includes\/auth\.php|\/includes\/storage\.php/, 'do not send exploit-scanner-like source-path probes to the live WAF');
 assert.match(workflow, /JHD_ADMIN_IDENTIFIER/, 'authenticated E2E must remain credential-gated');
 
-console.log('12 production probe and workflow contract checks passed');
+console.log('15 production probe and workflow contract checks passed');
