@@ -127,6 +127,9 @@ jobs:
             fi
           done
 
+      - name: In-app notification regression (private inbox and recipient ownership)
+        run: php tests/notifications-regression.php
+
       - name: Check the internal links
         env:
           TEST_BASE_URL: http://127.0.0.1:8080

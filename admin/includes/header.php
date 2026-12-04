@@ -7,6 +7,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/functions.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/interactions.php';
+require_once __DIR__ . '/../../includes/notifications.php';
 // نگهبان پنل: ورود لازم است و نقش باید از نوع کارکنان باشد.
 requireLogin();
 header('Cache-Control: no-store');
@@ -39,6 +40,7 @@ if ((int)($adminAccount['must_change_password'] ?? 0) === 1
 $sectionCapabilities = [
     'settings'    => 'settings',
     'messages'    => 'messages',
+    'notifications' => 'messages',
     'comments'    => 'messages',
     'media'       => 'media',
     'users'       => 'users',
@@ -79,6 +81,7 @@ $adminVideosActive = $adminPathIs('/admin/videos') || $currentAdminPage === 'vid
 $adminAudiosActive = $adminPathIs('/admin/audios') || $currentAdminPage === 'audios.php';
 $adminUploadsActive = $adminPathMatches(['/admin/uploads', '/admin/media']) || $currentAdminDir === 'media';
 $adminMessagesActive = $adminPathIs('/admin/messages') || $currentAdminDir === 'messages' || $currentAdminPage === 'messages.php';
+$adminNotificationsActive = $adminPathIs('/admin/notifications') || $currentAdminDir === 'notifications';
 $adminCommentsActive = $adminPathIs('/admin/comments') || $currentAdminDir === 'comments';
 $adminBannersActive = $adminPathIs('/admin/banners') || $currentAdminDir === 'banners';
 $adminUsersActive = $adminPathIs('/admin/users') || $adminPathIs('/admin/members') || in_array($currentAdminDir, ['users', 'members'], true);
@@ -114,9 +117,10 @@ $adminNavigationGroups = [
     ],
     [
         'key' => 'communications', 'label' => 'پیام‌ها و اعلان‌ها', 'icon' => 'bi-chat-left-text',
-        'active' => $adminMessagesActive || $adminBannersActive || $adminCommentsActive,
+        'active' => $adminMessagesActive || $adminBannersActive || $adminCommentsActive || $adminNotificationsActive,
         'items' => [
             ['label' => 'پیام‌های تماس', 'href' => url('admin/messages'), 'icon' => 'bi-envelope', 'active' => $adminMessagesActive, 'badge' => $adminUnreadMessages],
+            ['label' => 'اعلان‌های اعضا', 'href' => url('admin/notifications'), 'icon' => 'bi-bell', 'active' => $adminNotificationsActive],
             ['label' => 'نظرات کاربران', 'href' => url('admin/comments'), 'icon' => 'bi-chat-square-text', 'active' => $adminCommentsActive, 'badge' => $adminPendingComments],
             ['label' => 'بنر و اعلان ویژه', 'href' => url('admin/banners'), 'icon' => 'bi-megaphone', 'active' => $adminBannersActive],
         ],

@@ -510,3 +510,34 @@ CREATE TABLE IF NOT EXISTS site_visitors (
   KEY site_visitors_last_seen_idx (last_seen),
   CONSTRAINT site_visitors_user_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Additive in-app notification inbox. This does not send email or browser push.
+CREATE TABLE IF NOT EXISTS notifications (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  title VARCHAR(180) NOT NULL,
+  body TEXT NOT NULL,
+  link VARCHAR(500) NULL,
+  type VARCHAR(20) NOT NULL DEFAULT 'info',
+  audience VARCHAR(12) NOT NULL DEFAULT 'all',
+  target_user_id INT NULL,
+  created_by INT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY notifications_created_idx (created_at, id),
+  CONSTRAINT notifications_target_user_fk FOREIGN KEY (target_user_id) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT notifications_creator_fk FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS notification_recipients (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  notification_id BIGINT UNSIGNED NOT NULL,
+  user_id INT NOT NULL,
+  read_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY notification_recipient_unique (notification_id, user_id),
+  KEY notification_recipient_inbox_idx (user_id, read_at, created_at, id),
+  CONSTRAINT notification_recipient_notice_fk FOREIGN KEY (notification_id) REFERENCES notifications(id) ON DELETE CASCADE,
+  CONSTRAINT notification_recipient_user_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
