@@ -424,7 +424,7 @@ try {
 
   // Unknown formats such as ZIP/7Z/XLSX must also upload directly and be
   // represented by a verified Storage path, never sent as multipart bytes.
-  const genericBytes = Buffer.from('7z\xBC\xAF\x27\x1C\x00\x04\x00', 'binary');
+  const genericBytes = Buffer.concat([Buffer.from('7z\xBC\xAF\x27\x1C\x00\x04\x00', 'binary'), Buffer.alloc(4 * 1024 * 1024, 0x41)]);
   const genericPath = 'staging/direct-' + (grantSequence + 1) + '.7z';
   await page.goto(appOrigin + '/admin/test');
   await page.locator('input[name="attachment_files[]"]').setInputFiles({
@@ -451,7 +451,7 @@ try {
 
   // A mobile browser can lose the PUT response after Storage has already saved
   // the object. The client must verify before retrying, not create a duplicate.
-  const recoveredPhotoBytes = Buffer.from('signed photo bytes after lost response');
+  const recoveredPhotoBytes = Buffer.concat([Buffer.from('signed photo bytes after lost response'), Buffer.alloc(4 * 1024 * 1024, 0x42)]);
   const recoveredPhotoPath = 'staging/direct-' + (grantSequence + 1) + '.jpg';
   const putsBeforeLostResponse = signedPutAttempts;
   const abortsBeforeLostResponse = abortedSignedPutAttempts;
@@ -472,7 +472,7 @@ try {
 
   // If the first PUT demonstrably did not create an object, one retry with the
   // same signed URL is safe. No new grant/path is minted for this recovery.
-  const retriedPhotoBytes = Buffer.from('signed photo bytes retry after confirmed 404');
+  const retriedPhotoBytes = Buffer.concat([Buffer.from('signed photo bytes retry after confirmed 404'), Buffer.alloc(4 * 1024 * 1024, 0x43)]);
   const retriedPhotoPath = 'staging/direct-' + (grantSequence + 1) + '.jpg';
   const putsBeforeSafeRetry = signedPutAttempts;
   const abortsBeforeSafeRetry = abortedSignedPutAttempts;
