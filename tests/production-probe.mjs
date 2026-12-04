@@ -129,7 +129,61 @@ for (const [path, type] of [
   check(`asset ${path}`, response.status === 200 && contentType.includes(type), `${response.status} ${contentType}`);
 }
 
-// 5. Serverless uploads must not silently fall back to ephemeral /uploads.
+// 5. Read-only CORS preflight checks against the real Supabase Storage host.
+// These OPTIONS requests create no files and verify the exact headers used by
+// signed PUT and signed TUS uploads from this deployment's browser origin.
+const storageOrigin = (process.env.SUPABASE_STORAGE_ORIGIN || '').replace(/\/$/, '');
+if (storageOrigin) {
+  const siteOrigin = new URL(base).origin;
+  const preflight = async (label, path, method, requestedHeaders) => {
+    const response = await probe('OPTIONS', storageOrigin + path, {
+      headers: {
+        Origin: siteOrigin,
+        'Access-Control-Request-Method': method,
+        'Access-Control-Request-Headers': requestedHeaders,
+      },
+    });
+    const allowOrigin = response.headers['access-control-allow-origin'] || '';
+    const allowMethods = (response.headers['access-control-allow-methods'] || '').toLowerCase().split(',').map((x) => x.trim());
+    const allowHeaders = (response.headers['access-control-allow-headers'] || '').toLowerCase().split(',').map((x) => x.trim());
+    const requiredHeaders = requestedHeaders.toLowerCase().split(',').map((x) => x.trim());
+    const originOk = allowOrigin === '*' || allowOrigin === siteOrigin;
+    const methodOk = allowMethods.includes('*') || allowMethods.includes(method.toLowerCase());
+    const headersOk = allowHeaders.includes('*') || requiredHeaders.every((header) => allowHeaders.includes(header));
+    const allowed = [200, 204].includes(response.status) && originOk && methodOk && headersOk;
+    return {
+      allowed,
+      detail: `HTTP ${response.status}; origin=${allowOrigin || '(missing)'}; methods=${allowMethods.join(',') || '(missing)'}; headers=${allowHeaders.join(',') || '(missing)'}`,
+      response,
+    };
+  };
+
+  const uploadPath = '/storage/v1/object/upload/sign/site-media/staging/cors-preflight-check.jpg';
+  const putCors = await preflight('signed PUT', uploadPath, 'PUT', 'content-type');
+  check('Supabase CORS permits the direct signed PUT headers', putCors.allowed, putCors.detail);
+
+  // The previous Production asset sent this extra header. Keep this result
+  // informational: the fixed client no longer requires Cache-Control.
+  const legacyCors = await preflight('legacy signed PUT', uploadPath, 'PUT', 'content-type,cache-control');
+  note('legacy Cache-Control preflight', legacyCors.allowed ? 'allowed' : 'not allowed — removed from client');
+
+  const tusPath = '/storage/v1/upload/resumable/sign';
+  const tusCreateCors = await preflight('signed TUS create', tusPath, 'POST',
+    'tus-resumable,upload-length,upload-metadata,x-signature');
+  check('Supabase CORS permits signed TUS creation headers', tusCreateCors.allowed, tusCreateCors.detail);
+
+  const tusPatchCors = await preflight('signed TUS PATCH', tusPath, 'PATCH',
+    'tus-resumable,upload-offset,content-type,x-signature');
+  check('Supabase CORS permits signed TUS PATCH headers', tusPatchCors.allowed, tusPatchCors.detail);
+
+  const tusHeadCors = await preflight('signed TUS HEAD', tusPath, 'HEAD',
+    'tus-resumable,x-signature');
+  check('Supabase CORS permits signed TUS HEAD headers', tusHeadCors.allowed, tusHeadCors.detail);
+} else {
+  note('Supabase Storage CORS', 'not tested; SUPABASE_STORAGE_ORIGIN is not configured');
+}
+
+// 6. Serverless uploads must not silently fall back to ephemeral /uploads.
 const noUpload = await probe('GET', '/uploads/images/does-not-exist.png');
 check('unknown /uploads path is 404', noUpload.status === 404, String(noUpload.status));
 
