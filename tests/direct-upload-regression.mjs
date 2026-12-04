@@ -68,18 +68,11 @@ try {
       signedPutRequestHeaders.push(headers);
       const path = url.pathname.slice(signedPutPrefix.length);
       const grant = grants.get(path);
-      const multipart = req.postDataBuffer() || Buffer.alloc(0);
-      const contentType = headers['content-type'] || '';
-      const boundaryMatch = contentType.match(/boundary=(?:"([^"]+)"|([^;]+))/i);
-      const boundary = boundaryMatch ? (boundaryMatch[1] || boundaryMatch[2]).trim() : '';
-      const endMarker = boundary ? Buffer.concat([Buffer.from([13, 10]), Buffer.from('--' + boundary + '--')]) : Buffer.alloc(0);
-      const endOffset = endMarker.length ? multipart.lastIndexOf(endMarker) : -1;
-      const fileMarker = grant ? Buffer.from('filename="' + grant.name + '"') : Buffer.alloc(0);
-      const fileOffset = fileMarker.length ? multipart.indexOf(fileMarker) : -1;
-      const headerEnd = fileOffset >= 0 ? multipart.indexOf(Buffer.from([13, 10, 13, 10]), fileOffset) : -1;
-      const bytes = headerEnd >= 0 && endOffset >= headerEnd + 4 ? multipart.subarray(headerEnd + 4, endOffset) : Buffer.alloc(0);
-      if (!grant || url.searchParams.get('token') !== grant.token || bytes.length !== grant.size) {
-        return route.fulfill({ status: 403, headers: corsHeaders, body: 'invalid signed PUT grant or multipart body' });
+      const bytes = req.postDataBuffer() || Buffer.alloc(0);
+      const contentType = String(headers['content-type'] || '').toLowerCase();
+      if (!grant || url.searchParams.get('token') !== grant.token
+          || bytes.length !== grant.size || contentType !== String(grant.mime).toLowerCase()) {
+        return route.fulfill({ status: 403, headers: corsHeaders, body: 'invalid signed PUT grant or raw binary body' });
       }
       storedObjects.set(path, { size: bytes.length, data: bytes, kind: grant.kind, mode: 'signed-put', chunks: [] });
       return route.fulfill({
@@ -333,9 +326,10 @@ try {
     appPosts.length === 4 && appPosts[3].directAttachmentPathCount === 1
       && appPosts[3].directVideoPathCount === 0 && !appPosts[3].containsGenericName);
   const signedPutHeaders = signedPutRequestHeaders[signedPutRequestHeaders.length - 1] || {};
-  check('signed PUT uses multipart FormData and no unnecessary custom headers',
-    String(signedPutHeaders['content-type'] || '').toLowerCase().startsWith('multipart/form-data;')
-      && !Object.keys(signedPutHeaders).some((name) => ['x-upsert','cache-control'].includes(name.toLowerCase())),
+  check('signed PUT sends exact raw file bytes with server-declared MIME and cache policy',
+    String(signedPutHeaders['content-type'] || '').toLowerCase() === 'application/octet-stream'
+      && String(signedPutHeaders['cache-control'] || '').toLowerCase() === 'max-age=3600'
+      && !String(signedPutHeaders['content-type'] || '').toLowerCase().startsWith('multipart/form-data;'),
     JSON.stringify(signedPutHeaders));
 
   const putsBeforeRejectedCases = signedPutAttempts;

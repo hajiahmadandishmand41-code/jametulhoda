@@ -112,11 +112,15 @@
   async function signedPutUpload(file,grant,status,onProgress){
     if(!grant.signed_url)throw new Error('نشانی آپلود امضاشده در دسترس نیست.');
     if(status)setStatusMessage(status,'در حال آپلود مستقیم «'+file.name+'»…');
-    var payload=new FormData();
-    payload.append('cacheControl','3600');
-    var uploadBlob=file.slice(0,file.size,grant.mime||file.type||'application/octet-stream');
-    payload.append('',uploadBlob,file.name);
-    var put=await xhrUploadRequest(grant.signed_url,{method:'PUT',body:payload},file,onProgress,0);
+    // Supabase's documented signed-upload REST endpoint accepts the raw
+    // binary body. XHR.loaded/total therefore report the exact file bytes.
+    var mime=grant.mime||'application/octet-stream';
+    var uploadBlob=file.slice(0,file.size,mime);
+    var put=await xhrUploadRequest(grant.signed_url,{
+      method:'PUT',
+      headers:{'Content-Type':mime,'Cache-Control':'max-age=3600'},
+      body:uploadBlob
+    },file,onProgress,0);
     if(!put.ok){
       var body=await put.text().catch(function(){return '';});
       throw new Error(storageErrorMessage(put.status,body)||'آپلود امضاشدهٔ فایل ناموفق بود.');
