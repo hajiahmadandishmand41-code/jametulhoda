@@ -17,7 +17,8 @@
     "test:upload-ownership": "php tests/upload-ownership.php",
     "test:phase2": "node tests/phase2-acceptance.mjs",
     "test:v3-placement": "node tests/v3-placement.mjs",
-    "test:v3-browser": "node tests/v3-browser.mjs"
+    "test:v3-browser": "node tests/v3-browser.mjs",
+    "test:notifications": "php tests/notifications-regression.php"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

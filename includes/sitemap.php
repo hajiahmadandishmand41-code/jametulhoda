@@ -46,7 +46,7 @@ function jhd_sitemap_url(string $relative, string $origin): string {
         throw new RuntimeException('Invalid sitemap URL');
     }
     $path = substr((string)($parts['path'] ?? '/'), strlen(BASE_PATH));
-    if (preg_match('~^/(?:admin|login|register|logout|account|profile|password-change|search|read|php|install|api|config|includes|pages|storage|uploads|tests|bin|assets)(?:[/.]|$)~i', $path)) {
+    if (preg_match('~^/(?:admin|login|register|logout|account|profile|password-change|notifications|search|read|php|install|api|config|includes|pages|storage|uploads|tests|bin|assets)(?:[/.]|$)~i', $path)) {
         throw new RuntimeException('Non-indexable sitemap URL');
     }
     parse_str((string)($parts['query'] ?? ''), $query);

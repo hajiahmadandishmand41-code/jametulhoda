@@ -418,3 +418,27 @@ CREATE TABLE IF NOT EXISTS content_comments (
 CREATE INDEX IF NOT EXISTS content_comments_ref ON content_comments(ref_type, ref_id, status, created_at);
 CREATE INDEX IF NOT EXISTS content_comments_parent ON content_comments(parent_id);
 CREATE INDEX IF NOT EXISTS content_comments_user ON content_comments(user_id, created_at);
+
+
+-- Additive in-app notification inbox (local test schema mirror).
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title VARCHAR(180) NOT NULL,
+  body TEXT NOT NULL,
+  link VARCHAR(500) NULL,
+  type VARCHAR(20) NOT NULL DEFAULT 'info',
+  audience VARCHAR(12) NOT NULL DEFAULT 'all',
+  target_user_id INTEGER NULL REFERENCES users(id) ON DELETE SET NULL,
+  created_by INTEGER NULL REFERENCES users(id) ON DELETE SET NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS notifications_created_idx ON notifications(created_at DESC, id DESC);
+CREATE TABLE IF NOT EXISTS notification_recipients (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  notification_id INTEGER NOT NULL REFERENCES notifications(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  read_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(notification_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS notification_recipient_inbox_idx ON notification_recipients(user_id, read_at, created_at DESC, id DESC);
