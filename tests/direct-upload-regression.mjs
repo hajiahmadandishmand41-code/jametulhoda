@@ -239,8 +239,13 @@ try {
         const signedObject = storedObjects.get(path);
         const size = Number(form.get('size'));
         if (!grant || size !== grant.size
-            || (signedObject && signedObject.size !== grant.size)
-            || (!signedObject && (!upload || upload.offset !== grant.size))) {
+            || (signedObject && signedObject.size !== grant.size)) {
+          return route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'file metadata does not match its grant' }) });
+        }
+        if (!signedObject && !upload) {
+          return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'remote object not found' }) });
+        }
+        if (!signedObject && upload.offset !== grant.size) {
           return route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'file not completely stored' }) });
         }
         if (!signedObject) {
