@@ -134,7 +134,7 @@ for (const [path, type] of [
 // signed PUT and signed TUS uploads from this deployment's browser origin.
 const storageOrigin = (process.env.SUPABASE_STORAGE_ORIGIN || '').replace(/\/$/, '');
 if (storageOrigin) {
-  const siteOrigin = new URL(base).origin;
+  const siteOrigin = process.env.PROBE_SITE_ORIGIN || new URL(base).origin;
   const preflight = async (label, path, method, requestedHeaders) => {
     const response = await probe('OPTIONS', storageOrigin + path, {
       headers: {
