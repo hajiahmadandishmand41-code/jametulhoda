@@ -21,6 +21,8 @@ const endpoint = storageOrigin + '/storage/v1/upload/resumable/sign';
 let grantSequence = 0;
 let failureMode = '';
 let signedPutAttempts = 0;
+let abortedSignedPutAttempts = 0;
+let signedPutNetworkOnceUsed = false;
 let uploadSequence = 0;
 let abortedPatchAttempts = 0;
 let patchNetworkOnceUsed = false;
@@ -108,7 +110,17 @@ try {
           || bytes.length !== grant.size || contentType !== String(grant.mime).toLowerCase()) {
         return route.fulfill({ status: 403, headers: corsHeaders, body: 'invalid signed PUT grant or raw binary body' });
       }
+      if (failureMode === 'signed-put-network-before-store-once' && !signedPutNetworkOnceUsed) {
+        signedPutNetworkOnceUsed = true;
+        abortedSignedPutAttempts++;
+        return route.abort('failed');
+      }
       storedObjects.set(path, { size: bytes.length, data: bytes, kind: grant.kind, mode: 'signed-put', chunks: [] });
+      if (failureMode === 'signed-put-network-after-store-once' && !signedPutNetworkOnceUsed) {
+        signedPutNetworkOnceUsed = true;
+        abortedSignedPutAttempts++;
+        return route.abort('failed');
+      }
       return route.fulfill({
         status: 200,
         headers: { ...corsHeaders, 'content-type': 'application/json' },
@@ -397,6 +409,49 @@ try {
       && !('cache-control' in signedPutHeaders)
       && !String(signedPutHeaders['content-type'] || '').toLowerCase().startsWith('multipart/form-data;'),
     JSON.stringify(signedPutHeaders));
+
+  // A mobile browser can lose the PUT response after Storage has already saved
+  // the object. The client must verify before retrying, not create a duplicate.
+  const recoveredPhotoBytes = Buffer.from('signed photo bytes after lost response');
+  const recoveredPhotoPath = 'staging/direct-' + (grantSequence + 1) + '.jpg';
+  const putsBeforeLostResponse = signedPutAttempts;
+  const abortsBeforeLostResponse = abortedSignedPutAttempts;
+  failureMode = 'signed-put-network-after-store-once';
+  signedPutNetworkOnceUsed = false;
+  await page.goto(appOrigin + '/admin/test');
+  await page.locator('input[name="attachment_files[]"]').setInputFiles({
+    name: 'recovered-photo.jpg', mimeType: 'image/jpeg', buffer: recoveredPhotoBytes,
+  });
+  await page.locator('button[type="submit"]').click();
+  await page.locator('#saved').waitFor({ timeout: 180000 });
+  check('signed PUT response loss after Storage commit is recovered by server verification',
+    abortedSignedPutAttempts === abortsBeforeLostResponse + 1
+      && signedPutAttempts === putsBeforeLostResponse + 1
+      && storedObjects.get(recoveredPhotoPath)?.size === recoveredPhotoBytes.length
+      && finalizedPaths.has(recoveredPhotoPath)
+      && appPosts.length === 6);
+
+  // If the first PUT demonstrably did not create an object, one retry with the
+  // same signed URL is safe. No new grant/path is minted for this recovery.
+  const retriedPhotoBytes = Buffer.from('signed photo bytes retry after confirmed 404');
+  const retriedPhotoPath = 'staging/direct-' + (grantSequence + 1) + '.jpg';
+  const putsBeforeSafeRetry = signedPutAttempts;
+  const abortsBeforeSafeRetry = abortedSignedPutAttempts;
+  failureMode = 'signed-put-network-before-store-once';
+  signedPutNetworkOnceUsed = false;
+  await page.goto(appOrigin + '/admin/test');
+  await page.locator('input[name="attachment_files[]"]').setInputFiles({
+    name: 'retried-photo.jpg', mimeType: 'image/jpeg', buffer: retriedPhotoBytes,
+  });
+  await page.locator('button[type="submit"]').click();
+  await page.locator('#saved').waitFor({ timeout: 180000 });
+  check('signed PUT retries once only after Storage confirms the object is absent',
+    abortedSignedPutAttempts === abortsBeforeSafeRetry + 1
+      && signedPutAttempts === putsBeforeSafeRetry + 2
+      && storedObjects.get(retriedPhotoPath)?.size === retriedPhotoBytes.length
+      && finalizedPaths.has(retriedPhotoPath)
+      && appPosts.length === 7);
+  failureMode = '';
 
   const putsBeforeRejectedCases = signedPutAttempts;
   for(const mode of ['storage','finalize']) {
