@@ -111,6 +111,7 @@
 
   async function signedPutUpload(file,grant,status,onProgress){
     if(!grant.signed_url)throw new Error('نشانی آپلود امضاشده در دسترس نیست.');
+    grant.signedPutAttempted = true;
     if(status)setStatusMessage(status,'در حال آپلود مستقیم «'+file.name+'»…');
     // Supabase's documented signed-upload REST endpoint accepts the raw
     // binary body. XHR.loaded/total therefore report the exact file bytes.
@@ -118,12 +119,14 @@
     var uploadBlob=file.slice(0,file.size,mime);
     var put=await xhrUploadRequest(grant.signed_url,{
       method:'PUT',
-      headers:{'Content-Type':mime,'Cache-Control':'max-age=3600'},
+      headers:{'Content-Type':mime},
       body:uploadBlob
     },file,onProgress,0);
     if(!put.ok){
       var body=await put.text().catch(function(){return '';});
-      throw new Error(storageErrorMessage(put.status,body)||'آپلود امضاشدهٔ فایل ناموفق بود.');
+      var failure=new Error(storageErrorMessage(put.status,body)||'آپلود امضاشدهٔ فایل ناموفق بود.');
+      failure.status=put.status;
+      throw failure;
     }
     if(typeof onProgress==='function')onProgress(file.size,file.size);
     if(status)setStatusMessage(status,'ارسال بایت‌های «'+file.name+'» پایان یافت؛ در حال تأیید Storage…');
@@ -181,46 +184,60 @@
     while (offset < file.size) {
       var end = Math.min(offset + CHUNK_SIZE, file.size);
       var chunk = file.slice(offset, end);
-      var patch = await xhrUploadRequest(location, {
-        method: 'PATCH',
-        headers: {
-          'Tus-Resumable': '1.0.0',
-          'Upload-Offset': String(offset),
-          'Content-Type': 'application/offset+octet-stream',
-          'x-signature': grant.token
-        },
-        body: chunk
-      }, file, onProgress, offset).catch(function(){ return {ok:false,status:0,headers:{get:function(){return null;}},text:async function(){return '';}}; });
+      var patch = null;
+      var serverOffset = NaN;
+      var patchBody = '';
+      // A dropped connection can happen after Storage has committed a chunk.
+      // Never resend blindly: query the authoritative TUS offset before retry.
+      for (var attempt = 0; attempt < 5; attempt++) {
+        patch = await xhrUploadRequest(location, {
+          method: 'PATCH',
+          headers: {
+            'Tus-Resumable': '1.0.0',
+            'Upload-Offset': String(offset),
+            'Content-Type': 'application/offset+octet-stream',
+            'x-signature': grant.token
+          },
+          body: chunk
+        }, file, onProgress, offset).catch(function(){ return {ok:false,status:0,headers:{get:function(){return null;}},text:async function(){return '';}}; });
 
-      if (!patch.ok) {
-        // Ask the TUS server how many bytes it accepted before retrying.
-        var head = await fetch(location, {
-          method: 'HEAD',
-          headers: {'Tus-Resumable': '1.0.0', 'x-signature': grant.token}
-        }).catch(function(){ return null; });
-        var serverOffset = NaN;
-        if (head && head.ok) {
-          serverOffset = parseInt(head.headers.get('Upload-Offset') || '', 10);
-          if (Number.isFinite(serverOffset) && serverOffset > offset && serverOffset <= file.size) {
+        if (patch.ok) break;
+        patchBody = await patch.text().catch(function(){ return ''; });
+        // HEAD itself can fail while the mobile connection is recovering.
+        // Retry it independently; do not switch to PUT unless zero is confirmed.
+        var head = null;
+        for (var headAttempt = 0; headAttempt < 3; headAttempt++) {
+          head = await fetch(location, {
+            method: 'HEAD',
+            headers: {'Tus-Resumable': '1.0.0', 'x-signature': grant.token},
+            cache: 'no-store'
+          }).catch(function(){ return null; });
+          if (head && head.ok) break;
+          if (headAttempt < 2) await new Promise(function(resolve){ setTimeout(resolve, 750 * (headAttempt + 1)); });
+        }
+        serverOffset = head && head.ok ? parseInt(head.headers.get('Upload-Offset') || '', 10) : NaN;
+        if (Number.isFinite(serverOffset) && serverOffset >= 0 && serverOffset <= file.size) {
+          if (serverOffset > offset) {
             offset = serverOffset;
             retries = 0;
-            continue;
+            patch = null;
+            break;
           }
-          if (serverOffset === offset && retries < 3) {
-            retries++;
-            await new Promise(function(resolve){ setTimeout(resolve, retries * 500); });
+          if (serverOffset === offset && attempt < 4) {
+            await new Promise(function(resolve){ setTimeout(resolve, Math.min(8000, 1000 * Math.pow(2, attempt))); });
             continue;
           }
         }
-        var patchBody = await patch.text().catch(function(){ return ''; });
+        break;
+      }
+      if (patch === null && offset > 0) continue;
+      if (!patch || !patch.ok) {
         var patchFailure = new Error(
-          storageErrorMessage(patch.status, patchBody) || 'ادامهٔ آپلود فایل در Storage ناموفق بود.'
+          storageErrorMessage(patch ? patch.status : 0, patchBody) || 'ارتباط با Storage قطع شد؛ وضعیت ادامهٔ آپلود قابل تأیید نیست. اینترنت را وصل کنید و دوباره تلاش کنید.'
         );
-        // A signed PUT is safe only when Storage confirms that it accepted zero
-        // bytes. Never restart from byte zero after a partial TUS transfer.
         patchFailure.fallbackAllowed = offset === 0
           && serverOffset === 0
-          && [0, 404, 405, 500, 501, 502, 503, 504].indexOf(patch.status) >= 0;
+          && [0, 404, 405, 500, 501, 502, 503, 504].indexOf(patch ? patch.status : 0) >= 0;
         throw patchFailure;
       }
       var next = parseInt(patch.headers.get('Upload-Offset') || '', 10);
@@ -283,9 +300,51 @@
       body: verifyBody.toString()
     });
     var result = await verify.json().catch(function(){ return {}; });
-    if (!verify.ok || !result.ok) throw new Error(result.error || 'تأیید فایل مستقیم ناموفق بود.');
-    if (Number(result.size) !== fileSize) throw new Error('حجم تأییدشدهٔ Storage با فایل اصلی برابر نیست.');
+    if (!verify.ok || !result.ok) {
+      var failure=new Error(result.error || 'تأیید فایل مستقیم ناموفق بود.');
+      failure.status=verify.status;
+      throw failure;
+    }
+    if (Number(result.size) !== fileSize) {
+      var sizeFailure=new Error('حجم تأییدشدهٔ Storage با فایل اصلی برابر نیست.');
+      sizeFailure.status=422;
+      throw sizeFailure;
+    }
     return grant.path;
+  }
+
+  // A signed PUT can reach Storage while its response is lost on a mobile
+  // connection. Verify the object server-side before retrying: only an
+  // authoritative 404 permits one repeat, preventing duplicate object writes.
+  async function uploadAndFinalize(file,grant,status,onProgress,csrf,useNativeFetch){
+    try {
+      await uploadToStorage(file,grant,status,onProgress);
+    } catch(error) {
+      var statusCode=Number(error&&error.status||0);
+      var transient=error instanceof TypeError || [0,408,429,500,502,503,504].indexOf(statusCode)>=0;
+      if(!grant.signedPutAttempted||!transient)throw error;
+      if(status)setStatusMessage(status,'پاسخ انتقال قطع شد؛ در حال بررسی ذخیره‌شدن فایل در Storage…');
+      try {
+        return await finalizeUpload(grant,file.size,csrf,useNativeFetch);
+      } catch(verifyError) {
+        if(Number(verifyError&&verifyError.status)!==404)throw verifyError;
+      }
+      await new Promise(function(resolve){setTimeout(resolve,600);});
+      try {
+        await signedPutUpload(file,grant,status,onProgress);
+      } catch(retryError) {
+        var retryStatus=Number(retryError&&retryError.status||0);
+        var retryTransient=retryError instanceof TypeError || [0,408,429,500,502,503,504].indexOf(retryStatus)>=0;
+        if(!retryTransient)throw retryError;
+        try {
+          return await finalizeUpload(grant,file.size,csrf,useNativeFetch);
+        } catch(finalError) {
+          if(Number(finalError&&finalError.status)===404)throw retryError;
+          throw finalError;
+        }
+      }
+    }
+    return '';
   }
 
   function addHidden(form, field, value) {
@@ -467,9 +526,9 @@
       var old=verifiedFiles.get(entry.file);
       if(old){paths[index]=old;tracker.done(index);return old;}
       var grant=await sign(entry.file,kindForInput(entry.input,entry.file),csrf);
-      await uploadToStorage(entry.file,grant,status,function(loaded){tracker.progress(index,loaded);});
+      var recoveredPath=await uploadAndFinalize(entry.file,grant,status,function(loaded){tracker.progress(index,loaded);},csrf,false);
       tracker.setState(index,'در حال تأیید فایل در Storage');
-      var path=await finalizeUpload(grant,entry.file.size,csrf,false);
+      var path=recoveredPath||await finalizeUpload(grant,entry.file.size,csrf,false);
       verifiedFiles.set(entry.file,path);paths[index]=path;tracker.done(index);return path;
     }
     (async function(){
@@ -531,8 +590,9 @@
         var index=cursor++,entry=fileEntries[index];
         try{
           tracker.start(index);var grant=await signWithCsrf(entry.file,kindForInput(null,entry.file),csrf);
-          await uploadToStorage(entry.file,grant,status,function(loaded){tracker.progress(index,loaded);});
-          tracker.setState(index,'در حال تأیید فایل در Storage');await finalizeUpload(grant,entry.file.size,csrf,nativeFetch);
+          var recoveredPath=await uploadAndFinalize(entry.file,grant,status,function(loaded){tracker.progress(index,loaded);},csrf,nativeFetch);
+          tracker.setState(index,'در حال تأیید فایل در Storage');
+          if(!recoveredPath)await finalizeUpload(grant,entry.file.size,csrf,nativeFetch);
           paths[index]=grant.path;tracker.done(index);
         }catch(error){failures++;tracker.fail(index,error&&error.message?error.message:'آپلود ناموفق بود.',function(){
           throw new Error('برای تلاش مجدد، فایل را دوباره از کتابخانهٔ رسانه انتخاب کنید.');});}

@@ -21,8 +21,11 @@ const endpoint = storageOrigin + '/storage/v1/upload/resumable/sign';
 let grantSequence = 0;
 let failureMode = '';
 let signedPutAttempts = 0;
+let abortedSignedPutAttempts = 0;
+let signedPutNetworkOnceUsed = false;
 let uploadSequence = 0;
 let abortedPatchAttempts = 0;
+let patchNetworkOnceUsed = false;
 const grants = new Map();
 const uploads = new Map();
 const storedObjects = new Map();
@@ -41,13 +44,14 @@ const check = (label, ok, detail = '') => {
 const corsHeaders = {
   'access-control-allow-origin': appOrigin,
   'access-control-allow-methods': 'POST,PUT,PATCH,HEAD,OPTIONS',
-  'access-control-allow-headers': 'Tus-Resumable,Upload-Length,Upload-Metadata,x-signature,Upload-Offset,Content-Type,Cache-Control',
+  'access-control-allow-headers': 'Tus-Resumable,Upload-Length,Upload-Metadata,x-signature,Upload-Offset,Content-Type',
   'access-control-expose-headers': 'Location,Upload-Offset,Tus-Resumable',
   'cache-control': 'no-store',
 };
 
-check('fake Supabase CORS allows Cache-Control for signed PUT progress uploads',
-  corsHeaders['access-control-allow-headers'].split(',').some((name) => name.trim().toLowerCase() === 'cache-control'));
+check('fake Supabase CORS policy allows only the headers required by direct uploads',
+  ['content-type','x-signature','tus-resumable','upload-length','upload-metadata','upload-offset'].every((required) => corsHeaders['access-control-allow-headers'].split(',').some((name) => name.trim().toLowerCase() === required))
+    && !corsHeaders['access-control-allow-headers'].split(',').some((name) => name.trim().toLowerCase() === 'cache-control'));
 
 
 const browser = await chromium.launch({ headless: true, executablePath: process.env.BROWSER_EXECUTABLE || undefined, args: ['--no-sandbox'] });
@@ -106,7 +110,17 @@ try {
           || bytes.length !== grant.size || contentType !== String(grant.mime).toLowerCase()) {
         return route.fulfill({ status: 403, headers: corsHeaders, body: 'invalid signed PUT grant or raw binary body' });
       }
+      if (failureMode === 'signed-put-network-before-store-once' && !signedPutNetworkOnceUsed) {
+        signedPutNetworkOnceUsed = true;
+        abortedSignedPutAttempts++;
+        return route.abort('failed');
+      }
       storedObjects.set(path, { size: bytes.length, data: bytes, kind: grant.kind, mode: 'signed-put', chunks: [] });
+      if (failureMode === 'signed-put-network-after-store-once' && !signedPutNetworkOnceUsed) {
+        signedPutNetworkOnceUsed = true;
+        abortedSignedPutAttempts++;
+        return route.abort('failed');
+      }
       return route.fulfill({
         status: 200,
         headers: { ...corsHeaders, 'content-type': 'application/json' },
@@ -149,9 +163,16 @@ try {
       if (!upload || offset !== upload.offset || chunk.length < 1 || upload.offset + chunk.length > upload.size) {
         return route.fulfill({ status: 409, headers: corsHeaders, body: 'invalid offset' });
       }
+      // Simulate the dangerous mobile case: Storage commits the chunk, but the
+      // response is lost before the browser receives the new Upload-Offset.
       upload.offset += chunk.length;
       upload.bytes += chunk.length;
       upload.patches.push(chunk.length);
+      if (failureMode === 'patch-network-once' && !patchNetworkOnceUsed) {
+        patchNetworkOnceUsed = true;
+        abortedPatchAttempts++;
+        return route.abort('failed');
+      }
       return route.fulfill({
         status: 204,
         headers: { ...corsHeaders, 'tus-resumable': '1.0.0', 'upload-offset': String(upload.offset) },
@@ -224,8 +245,13 @@ try {
         const signedObject = storedObjects.get(path);
         const size = Number(form.get('size'));
         if (!grant || size !== grant.size
-            || (signedObject && signedObject.size !== grant.size)
-            || (!signedObject && (!upload || upload.offset !== grant.size))) {
+            || (signedObject && signedObject.size !== grant.size)) {
+          return route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'file metadata does not match its grant' }) });
+        }
+        if (!signedObject && !upload) {
+          return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'remote object not found' }) });
+        }
+        if (!signedObject && upload.offset !== grant.size) {
           return route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'file not completely stored' }) });
         }
         if (!signedObject) {
@@ -351,6 +377,25 @@ try {
       && signedPutAttempts === putsBeforeFallback + 1
       && storedObjects.get(fallbackPath)?.mode === 'signed-put'
       && storedObjects.get(fallbackPath)?.size === largeVideo.length);
+  failureMode = 'patch-network-once';
+  const retryPath = 'staging/direct-' + (grantSequence + 1) + '.mp4';
+  const abortsBeforeRetry = abortedPatchAttempts;
+  const putsBeforeRetry = signedPutAttempts;
+  await page.goto(appOrigin + '/admin/test');
+  await page.locator('input[name="video_files[]"]').setInputFiles({
+    name: 'large-video.mp4', mimeType: 'video/mp4', buffer: largeVideo,
+  });
+  await page.locator('button[type="submit"]').click();
+  await page.locator('#saved').waitFor({ timeout: 180000 });
+  check('transient TUS PATCH network failure resumes from server offset without restarting',
+    abortedPatchAttempts === abortsBeforeRetry + 1
+      && signedPutAttempts === putsBeforeRetry
+      && storedObjects.get(retryPath)?.mode === 'tus'
+      && storedObjects.get(retryPath)?.size === largeVideo.length);
+  check('TUS recovery does not write the committed first chunk twice',
+    JSON.stringify(storedObjects.get(retryPath)?.chunks || [])
+      === JSON.stringify([6 * 1024 * 1024, 6 * 1024 * 1024, 1 * 1024 * 1024]),
+    JSON.stringify(storedObjects.get(retryPath)?.chunks || []));
   failureMode = '';
 
   // Unknown formats such as ZIP/7Z/XLSX must also upload directly and be
@@ -371,14 +416,57 @@ try {
       && storedObjects.get(genericPath)?.size === genericBytes.length
       && Buffer.compare(storedObjects.get(genericPath)?.data || Buffer.alloc(0), genericBytes) === 0);
   check('generic attachment submit contains only its verified path',
-    appPosts.length === 4 && appPosts[3].directAttachmentPathCount === 1
-      && appPosts[3].directVideoPathCount === 0 && !appPosts[3].containsGenericName);
+    appPosts.length === 5 && appPosts[4].directAttachmentPathCount === 1
+      && appPosts[4].directVideoPathCount === 0 && !appPosts[4].containsGenericName);
   const signedPutHeaders = signedPutRequestHeaders[signedPutRequestHeaders.length - 1] || {};
-  check('signed PUT sends exact raw file bytes with server-declared MIME and cache policy',
+  check('signed PUT sends exact raw file bytes with server-declared MIME and avoids unnecessary CORS headers',
     String(signedPutHeaders['content-type'] || '').toLowerCase() === 'application/octet-stream'
-      && String(signedPutHeaders['cache-control'] || '').toLowerCase() === 'max-age=3600'
+      && !('cache-control' in signedPutHeaders)
       && !String(signedPutHeaders['content-type'] || '').toLowerCase().startsWith('multipart/form-data;'),
     JSON.stringify(signedPutHeaders));
+
+  // A mobile browser can lose the PUT response after Storage has already saved
+  // the object. The client must verify before retrying, not create a duplicate.
+  const recoveredPhotoBytes = Buffer.from('signed photo bytes after lost response');
+  const recoveredPhotoPath = 'staging/direct-' + (grantSequence + 1) + '.jpg';
+  const putsBeforeLostResponse = signedPutAttempts;
+  const abortsBeforeLostResponse = abortedSignedPutAttempts;
+  failureMode = 'signed-put-network-after-store-once';
+  signedPutNetworkOnceUsed = false;
+  await page.goto(appOrigin + '/admin/test');
+  await page.locator('input[name="attachment_files[]"]').setInputFiles({
+    name: 'recovered-photo.jpg', mimeType: 'image/jpeg', buffer: recoveredPhotoBytes,
+  });
+  await page.locator('button[type="submit"]').click();
+  await page.locator('#saved').waitFor({ timeout: 180000 });
+  check('signed PUT response loss after Storage commit is recovered by server verification',
+    abortedSignedPutAttempts === abortsBeforeLostResponse + 1
+      && signedPutAttempts === putsBeforeLostResponse + 1
+      && storedObjects.get(recoveredPhotoPath)?.size === recoveredPhotoBytes.length
+      && finalizedPaths.has(recoveredPhotoPath)
+      && appPosts.length === 6);
+
+  // If the first PUT demonstrably did not create an object, one retry with the
+  // same signed URL is safe. No new grant/path is minted for this recovery.
+  const retriedPhotoBytes = Buffer.from('signed photo bytes retry after confirmed 404');
+  const retriedPhotoPath = 'staging/direct-' + (grantSequence + 1) + '.jpg';
+  const putsBeforeSafeRetry = signedPutAttempts;
+  const abortsBeforeSafeRetry = abortedSignedPutAttempts;
+  failureMode = 'signed-put-network-before-store-once';
+  signedPutNetworkOnceUsed = false;
+  await page.goto(appOrigin + '/admin/test');
+  await page.locator('input[name="attachment_files[]"]').setInputFiles({
+    name: 'retried-photo.jpg', mimeType: 'image/jpeg', buffer: retriedPhotoBytes,
+  });
+  await page.locator('button[type="submit"]').click();
+  await page.locator('#saved').waitFor({ timeout: 180000 });
+  check('signed PUT retries once only after Storage confirms the object is absent',
+    abortedSignedPutAttempts === abortsBeforeSafeRetry + 1
+      && signedPutAttempts === putsBeforeSafeRetry + 2
+      && storedObjects.get(retriedPhotoPath)?.size === retriedPhotoBytes.length
+      && finalizedPaths.has(retriedPhotoPath)
+      && appPosts.length === 7);
+  failureMode = '';
 
   const putsBeforeRejectedCases = signedPutAttempts;
   for(const mode of ['storage','finalize']) {
