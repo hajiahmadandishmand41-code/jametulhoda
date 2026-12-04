@@ -2,9 +2,10 @@
 (function () {
   'use strict';
 
-  // Every non-empty file goes straight from the browser to persistent Storage.
-  // No media bytes are sent through the PHP/Vercel form request.
-  var DIRECT_THRESHOLD = 0;
+  // Keep ordinary files on the established PHP -> Supabase upload path.
+  // Only aggregate form payloads above this Vercel-safe threshold are moved
+  // to browser-to-Storage upload, avoiding the 4.5 MiB serverless body limit.
+  var DIRECT_THRESHOLD = 3.5 * 1024 * 1024;
   var CHUNK_SIZE = 6 * 1024 * 1024;
   var verifiedFiles = new WeakMap();
   var csrfSelector = 'input[type="hidden"][name="csrf_token"], input[type="hidden"][name="_token"]';
