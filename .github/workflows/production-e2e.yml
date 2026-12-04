@@ -115,6 +115,7 @@ jobs:
           PROBE_THROTTLE_MS: '400'
           PROBE_MAX_REQUESTS: '26'
           SUPABASE_STORAGE_ORIGIN: 'https://qlqytmeqgaugikfmrpvh.storage.supabase.co'
+          PROBE_SITE_ORIGIN: 'https://jametulhoda.vercel.app'
         shell: bash
         run: |
           set -uo pipefail
