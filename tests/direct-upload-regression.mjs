@@ -389,8 +389,8 @@ try {
       && storedObjects.get(genericPath)?.size === genericBytes.length
       && Buffer.compare(storedObjects.get(genericPath)?.data || Buffer.alloc(0), genericBytes) === 0);
   check('generic attachment submit contains only its verified path',
-    appPosts.length === 4 && appPosts[3].directAttachmentPathCount === 1
-      && appPosts[3].directVideoPathCount === 0 && !appPosts[3].containsGenericName);
+    appPosts.length === 5 && appPosts[4].directAttachmentPathCount === 1
+      && appPosts[4].directVideoPathCount === 0 && !appPosts[4].containsGenericName);
   const signedPutHeaders = signedPutRequestHeaders[signedPutRequestHeaders.length - 1] || {};
   check('signed PUT sends exact raw file bytes with server-declared MIME and avoids unnecessary CORS headers',
     String(signedPutHeaders['content-type'] || '').toLowerCase() === 'application/octet-stream'
