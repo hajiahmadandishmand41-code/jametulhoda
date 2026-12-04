@@ -57,6 +57,25 @@ try {
     viewport: { width: 390, height: 844 },
   });
   const page = await context.newPage();
+  await page.addInitScript(() => {
+    window.__jhdTestSubmitEvents = [];
+    document.addEventListener('submit', (event) => {
+      const form = event.target;
+      const row = {
+        at: Date.now(),
+        action: form && form.action,
+        directBusy: form && form.dataset.jhdDirectBusy || '',
+        directReady: form && form.dataset.jhdDirectReady || '',
+        optimizerBusy: form && form.dataset.uploadOptimizing || '',
+        optimizerDone: form && form.dataset.uploadOptimized || '',
+        fileBytes: form ? Array.from(form.querySelectorAll('input[type="file"]')).flatMap((input) => Array.from(input.files || []).map((file) => file.size)) : [],
+        submitter: event.submitter ? (event.submitter.name || event.submitter.textContent || event.submitter.tagName) : ''
+      };
+      window.__jhdTestSubmitEvents.push(row);
+      queueMicrotask(() => { row.defaultPreventedAfterDispatch = event.defaultPrevented; });
+    }, true);
+  });
+
   const browserDiagnostics = [];
   page.on('pageerror', (error) => browserDiagnostics.push('pageerror: ' + error.message));
   page.on('requestfailed', (request) => browserDiagnostics.push('requestfailed: ' + request.method() + ' ' + request.url() + ' ' + (request.failure()?.errorText || '')));
@@ -273,7 +292,7 @@ try {
     await page.locator('#saved').waitFor({ timeout: 30000 });
   } catch (error) {
     const status = await page.locator('[data-jhd-direct-status-global]').innerText().catch(() => '(no upload status panel)');
-    throw new Error('Direct upload browser regression did not complete. Status: ' + status.slice(0, 2000) + '; network: ' + browserDiagnostics.slice(-30).join(' | ') + '; original: ' + error.message);
+    throw new Error('Direct upload browser regression did not complete. Status: ' + status.slice(0, 2000) + '; network: ' + browserDiagnostics.slice(-30).join(' | ') + '; submits: ' + JSON.stringify(await page.evaluate(() => window.__jhdTestSubmitEvents || [])) + '; appPosts: ' + JSON.stringify(appPosts) + '; prematureSaves: ' + JSON.stringify(prematureSaves) + '; finalized: ' + JSON.stringify(Array.from(finalizedPaths)) + '; uploads: ' + JSON.stringify(Array.from(uploads.entries())) + '; original: ' + error.message);
   }
 
   check('all selected files were uploaded directly and finalized', storedObjects.size === expectedFileCount, storedObjects.size + '/' + expectedFileCount);
