@@ -2,9 +2,9 @@
 /**
  * Signed TUS endpoint contract tests.
  *
- * Supabase's canonical resumable endpoint is /storage/v1/upload/resumable.
- * Signed upload tokens are passed in the x-signature header; /sign is not
- * appended to the TUS endpoint. These tests use in-memory environment
+ * Supabase registers signed resumable uploads under /storage/v1/upload/resumable/sign.
+ * Signed upload tokens are passed in the x-signature header on that dedicated route.
+ * These tests use in-memory environment
  * overrides and do not contact or mutate a Supabase project.
  *
  * Reference:
@@ -42,27 +42,27 @@ $restore();
 putenv('SUPABASE_URL=https://abcdefghijklmnop.supabase.co');
 putenv('SUPABASE_TUS_ENDPOINT');
 $endpoint = supabaseTusEndpoint();
-verifyTus($endpoint === 'https://abcdefghijklmnop.storage.supabase.co/storage/v1/upload/resumable',
-    'default endpoint uses canonical resumable route and direct Storage hostname');
-verifyTus(!str_contains($endpoint, '/sign'), 'default endpoint does not append /sign');
+verifyTus($endpoint === 'https://abcdefghijklmnop.storage.supabase.co/storage/v1/upload/resumable/sign',
+    'default endpoint uses signed resumable route and direct Storage hostname');
+verifyTus(str_ends_with($endpoint, '/resumable/sign'), 'default endpoint uses the signed TUS route');
 verifyTus(!str_contains($endpoint, '/resumable/resumable'), 'default endpoint has no duplicated path');
 
-// 2. Configured endpoints remain canonical; legacy /sign is safely removed.
+// 2. Configured endpoints are normalized to the signed TUS route.
 $restore();
 putenv('SUPABASE_URL=https://abcdefghijklmnop.supabase.co');
 putenv('SUPABASE_TUS_ENDPOINT=https://abcdefghijklmnop.storage.supabase.co/storage/v1/upload/resumable');
-verifyTus(supabaseTusEndpoint() === 'https://abcdefghijklmnop.storage.supabase.co/storage/v1/upload/resumable',
-    'configured canonical endpoint is preserved');
+verifyTus(supabaseTusEndpoint() === 'https://abcdefghijklmnop.storage.supabase.co/storage/v1/upload/resumable/sign',
+    'configured base endpoint is normalized to signed route');
 
 $restore();
 putenv('SUPABASE_TUS_ENDPOINT=https://abcdefghijklmnop.storage.supabase.co/storage/v1/upload/resumable/sign/');
-verifyTus(supabaseTusEndpoint() === 'https://abcdefghijklmnop.storage.supabase.co/storage/v1/upload/resumable',
-    'legacy /sign suffix is stripped');
+verifyTus(supabaseTusEndpoint() === 'https://abcdefghijklmnop.storage.supabase.co/storage/v1/upload/resumable/sign',
+    'configured signed route is preserved');
 
 $restore();
 putenv('SUPABASE_TUS_ENDPOINT=https://example.test/custom/tus');
-verifyTus(supabaseTusEndpoint() === 'https://example.test/custom/tus',
-    'custom endpoint without /sign is preserved');
+verifyTus(supabaseTusEndpoint() === 'https://example.test/custom/tus/sign',
+    'custom endpoint is normalized to signed route');
 
 $restore();
 
@@ -78,11 +78,11 @@ verifyTus(!supabaseTokenIsCompactJws('a.b.c!'), 'a non-base64url character is re
 verifyTus(!supabaseTokenIsCompactJws('<html>error</html>'), 'an HTML error page is rejected');
 
 // 4. Endpoint helper normalisation is deterministic and idempotent.
-verifyTus(supabaseTusUploadEndpoint('https://x.test/upload/resumable') === 'https://x.test/upload/resumable',
-    'canonical endpoint remains unchanged');
-verifyTus(supabaseTusUploadEndpoint('https://x.test/upload/resumable/sign') === 'https://x.test/upload/resumable',
-    'legacy /sign suffix is removed');
-verifyTus(supabaseTusUploadEndpoint('  https://x.test/upload/resumable/  ') === 'https://x.test/upload/resumable',
+verifyTus(supabaseTusUploadEndpoint('https://x.test/upload/resumable') === 'https://x.test/upload/resumable/sign',
+    'base endpoint is normalized to signed route');
+verifyTus(supabaseTusUploadEndpoint('https://x.test/upload/resumable/sign') === 'https://x.test/upload/resumable/sign',
+    'signed /sign suffix is preserved');
+verifyTus(supabaseTusUploadEndpoint('  https://x.test/upload/resumable/  ') === 'https://x.test/upload/resumable/sign',
     'whitespace and trailing slash are normalised');
 verifyTus(supabaseTusUploadEndpoint('') === '', 'an empty endpoint stays empty');
 
