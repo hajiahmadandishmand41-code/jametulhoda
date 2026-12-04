@@ -31,6 +31,9 @@ const appPosts = [];
 const prematureSaves = [];
 const signedPutRequestHeaders = [];
 
+check('fake Supabase CORS allows Cache-Control for signed PUT progress uploads',
+  corsHeaders['access-control-allow-headers'].split(',').some((name) => name.trim().toLowerCase() === 'cache-control'));
+
 const check = (label, ok, detail = '') => {
   console.log((ok ? 'PASS ' : 'FAIL ') + label + (detail ? ' — ' + detail : ''));
   if (!ok) throw new Error(label + (detail ? ': ' + detail : ''));
@@ -39,7 +42,7 @@ const check = (label, ok, detail = '') => {
 const corsHeaders = {
   'access-control-allow-origin': appOrigin,
   'access-control-allow-methods': 'POST,PUT,PATCH,HEAD,OPTIONS',
-  'access-control-allow-headers': 'Tus-Resumable,Upload-Length,Upload-Metadata,x-signature,Upload-Offset,Content-Type',
+  'access-control-allow-headers': 'Tus-Resumable,Upload-Length,Upload-Metadata,x-signature,Upload-Offset,Content-Type,Cache-Control',
   'access-control-expose-headers': 'Location,Upload-Offset,Tus-Resumable',
   'cache-control': 'no-store',
 };
