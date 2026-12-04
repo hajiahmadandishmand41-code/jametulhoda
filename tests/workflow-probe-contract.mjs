@@ -13,6 +13,8 @@ assert.match(workflow, /steps\.probe\.outputs\.probe_status == 'failed'/, 'real 
 assert.match(workflow, /TEST_BASE_URL: \$\{\{ needs\.probe\.outputs\.url \}\}/, 'authenticated audit targets the same deployment');
 assert.match(probe, /process\.exit\(failed\.length \? 1 : 78\)/, 'WAF or request-budget interruption has a distinct non-success exit code');
 assert.match(probe, /vercel security checkpoint|vercel attack challenge/i, 'recognize Vercel challenge responses');
+assert.match(probe, /Supabase CORS permits the direct signed PUT headers/, 'probe the actual signed PUT preflight');
+assert.match(probe, /SUPABASE_STORAGE_ORIGIN/, 'Storage CORS probe must be pointed at the project Storage host');
 assert.doesNotMatch(probe, /process\.exit\(0\).*challenge/i, 'never turn a WAF interruption into a successful probe');
 assert.doesNotMatch(probe, /\/includes\/auth\.php|\/includes\/storage\.php/, 'do not send exploit-scanner-like source-path probes to the live WAF');
 assert.match(workflow, /JHD_ADMIN_IDENTIFIER/, 'authenticated E2E must remain credential-gated');
