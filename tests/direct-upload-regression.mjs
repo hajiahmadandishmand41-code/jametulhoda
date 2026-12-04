@@ -23,6 +23,7 @@ let failureMode = '';
 let signedPutAttempts = 0;
 let uploadSequence = 0;
 let abortedPatchAttempts = 0;
+let patchNetworkOnceUsed = false;
 const grants = new Map();
 const uploads = new Map();
 const storedObjects = new Map();
@@ -41,13 +42,14 @@ const check = (label, ok, detail = '') => {
 const corsHeaders = {
   'access-control-allow-origin': appOrigin,
   'access-control-allow-methods': 'POST,PUT,PATCH,HEAD,OPTIONS',
-  'access-control-allow-headers': 'Tus-Resumable,Upload-Length,Upload-Metadata,x-signature,Upload-Offset,Content-Type,Cache-Control',
+  'access-control-allow-headers': 'Tus-Resumable,Upload-Length,Upload-Metadata,x-signature,Upload-Offset,Content-Type',
   'access-control-expose-headers': 'Location,Upload-Offset,Tus-Resumable',
   'cache-control': 'no-store',
 };
 
-check('fake Supabase CORS allows Cache-Control for signed PUT progress uploads',
-  corsHeaders['access-control-allow-headers'].split(',').some((name) => name.trim().toLowerCase() === 'cache-control'));
+check('fake Supabase CORS policy allows only the headers required by direct uploads',
+  ['content-type','x-signature','tus-resumable','upload-length','upload-metadata','upload-offset'].every((required) => corsHeaders['access-control-allow-headers'].split(',').some((name) => name.trim().toLowerCase() === required))
+    && !corsHeaders['access-control-allow-headers'].split(',').some((name) => name.trim().toLowerCase() === 'cache-control'));
 
 
 const browser = await chromium.launch({ headless: true, executablePath: process.env.BROWSER_EXECUTABLE || undefined, args: ['--no-sandbox'] });
@@ -139,8 +141,9 @@ try {
 
     const uploadMatch = url.pathname.match(/\/storage\/v1\/upload\/resumable\/sign\/[^/]+\/(\d+)$/);
     if (uploadMatch && req.method() === 'PATCH') {
-      if (failureMode === 'patch-network' || (failureMode === 'patch-network-once' && abortedPatchAttempts === 0)) {
+      if (failureMode === 'patch-network' || (failureMode === 'patch-network-once' && !patchNetworkOnceUsed)) {
         abortedPatchAttempts++;
+        if (failureMode === 'patch-network-once') patchNetworkOnceUsed = true;
         return route.abort('failed');
       }
       const upload = uploads.get(uploadMatch[1]);
