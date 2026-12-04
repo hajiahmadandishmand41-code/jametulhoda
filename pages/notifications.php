@@ -25,7 +25,7 @@ try {
     $notificationReady = false;
 }
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-    if (!$notificationReady || !$db instanceof PDO) {
+    if (!$notificationReady || !($db instanceof PDO)) {
         $error = 'مرکز اعلان‌ها هنوز فعال نشده است؛ ساختار دیتابیس باید به‌روزرسانی شود.';
     } else {
         try {
@@ -47,7 +47,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     }
 }
 
-$page = max(1, min(100000, (int)($_GET['page'] ?? 1)));
+$pageRaw = $_GET['page'] ?? 1;
+$page = max(1, min(100000, is_scalar($pageRaw) ? (int)$pageRaw : 1));
 $limit = 25;
 $total = 0;
 $unread = 0;

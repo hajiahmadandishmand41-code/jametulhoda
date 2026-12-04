@@ -107,7 +107,7 @@ function jhd_run_schema_migration(): array {
         $tables[$table] = jhd_core_table_exists($db, $table);
     }
     // Session + rate-limit tables used by the shared authentication stack.
-    foreach (['app_sessions', 'login_limits', 'site_visitors'] as $table) {
+    foreach (['app_sessions', 'login_limits', 'site_visitors', 'notifications', 'notification_recipients'] as $table) {
         $tables[$table] = jhd_core_table_exists($db, $table);
     }
 

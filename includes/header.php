@@ -104,7 +104,7 @@ if ($jhdPublicDbReady) {
     $isAdminLoggedIn = isLoggedIn();
     $isMemberLoggedIn = isMemberLoggedIn();
     $memberUnreadNotifications = 0;
-    if ($isMemberLoggedIn) {
+    if ($isMemberLoggedIn && !$isAdminLoggedIn) {
         try { $memberUnreadNotifications = jhd_notification_unread_count(getDB(), (int)currentUser()['id']); }
         catch (Throwable) { $memberUnreadNotifications = 0; } // Older schemas remain usable until migration.
     }
