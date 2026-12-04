@@ -118,7 +118,7 @@
     var uploadBlob=file.slice(0,file.size,mime);
     var put=await xhrUploadRequest(grant.signed_url,{
       method:'PUT',
-      headers:{'Content-Type':mime,'Cache-Control':'max-age=3600'},
+      headers:{'Content-Type':mime},
       body:uploadBlob
     },file,onProgress,0);
     if(!put.ok){
@@ -181,46 +181,60 @@
     while (offset < file.size) {
       var end = Math.min(offset + CHUNK_SIZE, file.size);
       var chunk = file.slice(offset, end);
-      var patch = await xhrUploadRequest(location, {
-        method: 'PATCH',
-        headers: {
-          'Tus-Resumable': '1.0.0',
-          'Upload-Offset': String(offset),
-          'Content-Type': 'application/offset+octet-stream',
-          'x-signature': grant.token
-        },
-        body: chunk
-      }, file, onProgress, offset).catch(function(){ return {ok:false,status:0,headers:{get:function(){return null;}},text:async function(){return '';}}; });
+      var patch = null;
+      var serverOffset = NaN;
+      var patchBody = '';
+      // A dropped connection can happen after Storage has committed a chunk.
+      // Never resend blindly: query the authoritative TUS offset before retry.
+      for (var attempt = 0; attempt < 5; attempt++) {
+        patch = await xhrUploadRequest(location, {
+          method: 'PATCH',
+          headers: {
+            'Tus-Resumable': '1.0.0',
+            'Upload-Offset': String(offset),
+            'Content-Type': 'application/offset+octet-stream',
+            'x-signature': grant.token
+          },
+          body: chunk
+        }, file, onProgress, offset).catch(function(){ return {ok:false,status:0,headers:{get:function(){return null;}},text:async function(){return '';}}; });
 
-      if (!patch.ok) {
-        // Ask the TUS server how many bytes it accepted before retrying.
-        var head = await fetch(location, {
-          method: 'HEAD',
-          headers: {'Tus-Resumable': '1.0.0', 'x-signature': grant.token}
-        }).catch(function(){ return null; });
-        var serverOffset = NaN;
-        if (head && head.ok) {
-          serverOffset = parseInt(head.headers.get('Upload-Offset') || '', 10);
-          if (Number.isFinite(serverOffset) && serverOffset > offset && serverOffset <= file.size) {
+        if (patch.ok) break;
+        patchBody = await patch.text().catch(function(){ return ''; });
+        // HEAD itself can fail while the mobile connection is recovering.
+        // Retry it independently; do not switch to PUT unless zero is confirmed.
+        var head = null;
+        for (var headAttempt = 0; headAttempt < 3; headAttempt++) {
+          head = await fetch(location, {
+            method: 'HEAD',
+            headers: {'Tus-Resumable': '1.0.0', 'x-signature': grant.token},
+            cache: 'no-store'
+          }).catch(function(){ return null; });
+          if (head && head.ok) break;
+          if (headAttempt < 2) await new Promise(function(resolve){ setTimeout(resolve, 750 * (headAttempt + 1)); });
+        }
+        serverOffset = head && head.ok ? parseInt(head.headers.get('Upload-Offset') || '', 10) : NaN;
+        if (Number.isFinite(serverOffset) && serverOffset >= 0 && serverOffset <= file.size) {
+          if (serverOffset > offset) {
             offset = serverOffset;
             retries = 0;
-            continue;
+            patch = null;
+            break;
           }
-          if (serverOffset === offset && retries < 3) {
-            retries++;
-            await new Promise(function(resolve){ setTimeout(resolve, retries * 500); });
+          if (serverOffset === offset && attempt < 4) {
+            await new Promise(function(resolve){ setTimeout(resolve, Math.min(8000, 1000 * Math.pow(2, attempt))); });
             continue;
           }
         }
-        var patchBody = await patch.text().catch(function(){ return ''; });
+        break;
+      }
+      if (patch === null && offset > 0) continue;
+      if (!patch || !patch.ok) {
         var patchFailure = new Error(
-          storageErrorMessage(patch.status, patchBody) || 'ادامهٔ آپلود فایل در Storage ناموفق بود.'
+          storageErrorMessage(patch ? patch.status : 0, patchBody) || 'ارتباط با Storage قطع شد؛ وضعیت ادامهٔ آپلود قابل تأیید نیست. اینترنت را وصل کنید و دوباره تلاش کنید.'
         );
-        // A signed PUT is safe only when Storage confirms that it accepted zero
-        // bytes. Never restart from byte zero after a partial TUS transfer.
         patchFailure.fallbackAllowed = offset === 0
           && serverOffset === 0
-          && [0, 404, 405, 500, 501, 502, 503, 504].indexOf(patch.status) >= 0;
+          && [0, 404, 405, 500, 501, 502, 503, 504].indexOf(patch ? patch.status : 0) >= 0;
         throw patchFailure;
       }
       var next = parseInt(patch.headers.get('Upload-Offset') || '', 10);
