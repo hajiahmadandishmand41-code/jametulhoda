@@ -111,6 +111,7 @@
 
   async function signedPutUpload(file,grant,status,onProgress){
     if(!grant.signed_url)throw new Error('نشانی آپلود امضاشده در دسترس نیست.');
+    grant.signedPutAttempted = true;
     if(status)setStatusMessage(status,'در حال آپلود مستقیم «'+file.name+'»…');
     // Supabase's documented signed-upload REST endpoint accepts the raw
     // binary body. XHR.loaded/total therefore report the exact file bytes.
@@ -123,7 +124,9 @@
     },file,onProgress,0);
     if(!put.ok){
       var body=await put.text().catch(function(){return '';});
-      throw new Error(storageErrorMessage(put.status,body)||'آپلود امضاشدهٔ فایل ناموفق بود.');
+      var failure=new Error(storageErrorMessage(put.status,body)||'آپلود امضاشدهٔ فایل ناموفق بود.');
+      failure.status=put.status;
+      throw failure;
     }
     if(typeof onProgress==='function')onProgress(file.size,file.size);
     if(status)setStatusMessage(status,'ارسال بایت‌های «'+file.name+'» پایان یافت؛ در حال تأیید Storage…');
@@ -297,9 +300,51 @@
       body: verifyBody.toString()
     });
     var result = await verify.json().catch(function(){ return {}; });
-    if (!verify.ok || !result.ok) throw new Error(result.error || 'تأیید فایل مستقیم ناموفق بود.');
-    if (Number(result.size) !== fileSize) throw new Error('حجم تأییدشدهٔ Storage با فایل اصلی برابر نیست.');
+    if (!verify.ok || !result.ok) {
+      var failure=new Error(result.error || 'تأیید فایل مستقیم ناموفق بود.');
+      failure.status=verify.status;
+      throw failure;
+    }
+    if (Number(result.size) !== fileSize) {
+      var sizeFailure=new Error('حجم تأییدشدهٔ Storage با فایل اصلی برابر نیست.');
+      sizeFailure.status=422;
+      throw sizeFailure;
+    }
     return grant.path;
+  }
+
+  // A signed PUT can reach Storage while its response is lost on a mobile
+  // connection. Verify the object server-side before retrying: only an
+  // authoritative 404 permits one repeat, preventing duplicate object writes.
+  async function uploadAndFinalize(file,grant,status,onProgress,csrf,useNativeFetch){
+    try {
+      await uploadToStorage(file,grant,status,onProgress);
+    } catch(error) {
+      var statusCode=Number(error&&error.status||0);
+      var transient=error instanceof TypeError || [0,408,429,500,502,503,504].indexOf(statusCode)>=0;
+      if(!grant.signedPutAttempted||!transient)throw error;
+      if(status)setStatusMessage(status,'پاسخ انتقال قطع شد؛ در حال بررسی ذخیره‌شدن فایل در Storage…');
+      try {
+        return await finalizeUpload(grant,file.size,csrf,useNativeFetch);
+      } catch(verifyError) {
+        if(Number(verifyError&&verifyError.status)!==404)throw verifyError;
+      }
+      await new Promise(function(resolve){setTimeout(resolve,600);});
+      try {
+        await signedPutUpload(file,grant,status,onProgress);
+      } catch(retryError) {
+        var retryStatus=Number(retryError&&retryError.status||0);
+        var retryTransient=retryError instanceof TypeError || [0,408,429,500,502,503,504].indexOf(retryStatus)>=0;
+        if(!retryTransient)throw retryError;
+        try {
+          return await finalizeUpload(grant,file.size,csrf,useNativeFetch);
+        } catch(finalError) {
+          if(Number(finalError&&finalError.status)===404)throw retryError;
+          throw finalError;
+        }
+      }
+    }
+    return '';
   }
 
   function addHidden(form, field, value) {
@@ -481,9 +526,9 @@
       var old=verifiedFiles.get(entry.file);
       if(old){paths[index]=old;tracker.done(index);return old;}
       var grant=await sign(entry.file,kindForInput(entry.input,entry.file),csrf);
-      await uploadToStorage(entry.file,grant,status,function(loaded){tracker.progress(index,loaded);});
+      var recoveredPath=await uploadAndFinalize(entry.file,grant,status,function(loaded){tracker.progress(index,loaded);},csrf,false);
       tracker.setState(index,'در حال تأیید فایل در Storage');
-      var path=await finalizeUpload(grant,entry.file.size,csrf,false);
+      var path=recoveredPath||await finalizeUpload(grant,entry.file.size,csrf,false);
       verifiedFiles.set(entry.file,path);paths[index]=path;tracker.done(index);return path;
     }
     (async function(){
@@ -545,8 +590,9 @@
         var index=cursor++,entry=fileEntries[index];
         try{
           tracker.start(index);var grant=await signWithCsrf(entry.file,kindForInput(null,entry.file),csrf);
-          await uploadToStorage(entry.file,grant,status,function(loaded){tracker.progress(index,loaded);});
-          tracker.setState(index,'در حال تأیید فایل در Storage');await finalizeUpload(grant,entry.file.size,csrf,nativeFetch);
+          var recoveredPath=await uploadAndFinalize(entry.file,grant,status,function(loaded){tracker.progress(index,loaded);},csrf,nativeFetch);
+          tracker.setState(index,'در حال تأیید فایل در Storage');
+          if(!recoveredPath)await finalizeUpload(grant,entry.file.size,csrf,nativeFetch);
           paths[index]=grant.path;tracker.done(index);
         }catch(error){failures++;tracker.fail(index,error&&error.message?error.message:'آپلود ناموفق بود.',function(){
           throw new Error('برای تلاش مجدد، فایل را دوباره از کتابخانهٔ رسانه انتخاب کنید.');});}
