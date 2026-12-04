@@ -30,7 +30,7 @@ const note = (label, value) => {
 };
 
 const THROTTLE_MS = Number(process.env.PROBE_THROTTLE_MS || 400);
-const MAX_REQUESTS = Number(process.env.PROBE_MAX_REQUESTS || 22);
+const MAX_REQUESTS = Number(process.env.PROBE_MAX_REQUESTS || 26);
 let requestBudget = MAX_REQUESTS;
 let wafHits = 0;
 let requestCount = 0;
