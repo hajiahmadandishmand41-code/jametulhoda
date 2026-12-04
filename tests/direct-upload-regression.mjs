@@ -392,6 +392,10 @@ try {
       && signedPutAttempts === putsBeforeRetry
       && storedObjects.get(retryPath)?.mode === 'tus'
       && storedObjects.get(retryPath)?.size === largeVideo.length);
+  check('TUS recovery does not write the committed first chunk twice',
+    JSON.stringify(storedObjects.get(retryPath)?.chunks || [])
+      === JSON.stringify([6 * 1024 * 1024, 6 * 1024 * 1024, 1 * 1024 * 1024]),
+    JSON.stringify(storedObjects.get(retryPath)?.chunks || []));
   failureMode = '';
 
   // Unknown formats such as ZIP/7Z/XLSX must also upload directly and be
