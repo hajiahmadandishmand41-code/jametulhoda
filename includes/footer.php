@@ -144,5 +144,9 @@ $jhdCopyrightYear = $jhdCopyrightYearParts['year'] ?? (int)date('Y');
 <!-- خوانندهٔ PDF فقط در صفحه‌هایی که سند دارند بارگذاری می‌شود (بدون هزینه برای بقیهٔ صفحه‌ها). -->
 <script src="<?= asset('js/pdf-reader.js') ?>" type="module" defer></script>
 <?php endif; ?>
+<?php if (!empty($GLOBALS['JHD_NEEDS_MAHDI_BANNER'])): ?>
+<!-- کنترل‌گر سبک اسلایدر مهدوی؛ فقط در صفحهٔ دارای بنر. -->
+<script src="<?= asset('js/mahdi-banner.js') ?>" defer></script>
+<?php endif; ?>
 </body>
 </html>

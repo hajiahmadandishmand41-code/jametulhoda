@@ -2,6 +2,7 @@
   "name": "jametulhoda-tests",
   "private": true,
   "scripts": {
+    "dev:db": "node tools/dev-db.mjs",
     "lint:php": "node tools/lint-php.mjs",
     "test:http": "node tests/http.mjs",
     "test:routes": "node tests/route-smoke.mjs",

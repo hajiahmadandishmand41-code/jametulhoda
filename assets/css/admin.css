@@ -547,3 +547,120 @@ html[data-theme="dark"] {
     gap: .15rem;
 }
 .admin-engage-counts i { opacity: .8; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   تنظیمات سایت — فهرست چسبان بخش‌ها، آیکن سربرگ‌ها و کارت بنر مهدوی
+   ═══════════════════════════════════════════════════════════════════════════ */
+.admin-settings-nav {
+  position: sticky;
+  top: 72px;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+  padding: .55rem .65rem;
+  margin-bottom: 1.1rem;
+  border: 1px solid var(--admin-border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--admin-white) 90%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 22px rgba(18, 43, 29, .07);
+}
+.admin-settings-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .32rem .7rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--admin-muted);
+  font-size: .78rem;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background .16s ease, color .16s ease, border-color .16s ease;
+}
+.admin-settings-nav a i { color: var(--admin-gold); font-size: .85rem; }
+.admin-settings-nav a:hover {
+  color: var(--admin-text);
+  border-color: color-mix(in srgb, var(--admin-green) 30%, var(--admin-border));
+  background: color-mix(in srgb, var(--admin-green) 8%, var(--admin-white));
+}
+.admin-settings-nav__save {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  margin-inline-start: auto;
+  padding: .38rem .95rem;
+  border: 1px solid var(--admin-green);
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--admin-green), #1d4d37);
+  color: #fff;
+  font-size: .8rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition: filter .16s ease, transform .16s ease;
+}
+.admin-settings-nav__save:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.admin-settings-nav__save i { color: var(--admin-gold); }
+.admin-card-header[id] { scroll-margin-top: 132px; }
+.admin-card-header > span { display: inline-flex; align-items: center; gap: .5rem; min-width: 0; }
+.admin-card-header > span > i { color: var(--admin-gold); font-size: 1rem; flex: 0 0 auto; }
+.admin-card-header > span > i.ms-2 { margin-inline-start: 0 !important; }
+.admin-card:hover { border-color: color-mix(in srgb, var(--admin-green) 22%, var(--admin-border)); }
+.admin-settings-save .btn { min-height: 46px; font-weight: 750; }
+.admin-settings-save .admin-card-body::after {
+  content: "تغییرات پس از ذخیره بلافاصله در سایت اعمال می‌شود.";
+  display: block;
+  margin-top: .55rem;
+  color: var(--admin-muted);
+  font-size: .72rem;
+  text-align: center;
+  line-height: 1.7;
+}
+
+/* کارت بنر مهدوی: لهجهٔ طلایی ملایم + پیش‌نمایش اسلایدها */
+.admin-mahdi-card { border-color: color-mix(in srgb, var(--admin-gold) 35%, var(--admin-border)); }
+.admin-mahdi-card .admin-card-header { background: linear-gradient(100deg, rgba(201, 168, 76, .12), transparent 72%); }
+.admin-mahdi-slides {
+  list-style: none;
+  display: grid;
+  gap: .45rem;
+  margin: .9rem 0 0;
+  padding: 0;
+}
+.admin-mahdi-slides li {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .4rem .55rem;
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--admin-bg) 55%, var(--admin-white));
+  font-size: .8rem;
+  font-weight: 650;
+  line-height: 1.7;
+}
+.admin-mahdi-slides img {
+  flex: 0 0 auto;
+  width: 72px;
+  height: 31px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--admin-border);
+}
+@media (max-width: 991px) {
+  .admin-settings-nav { top: 66px; }
+  .admin-card-header[id] { scroll-margin-top: 150px; }
+}
+@media (max-width: 575.98px) {
+  .admin-settings-nav { gap: .3rem; padding: .5rem; }
+  .admin-settings-nav a { padding: .3rem .55rem; font-size: .74rem; }
+  .admin-settings-nav__save { margin-inline-start: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-settings-nav a, .admin-settings-nav__save, .admin-card { transition: none !important; }
+  .admin-settings-nav__save:hover { transform: none; }
+}
