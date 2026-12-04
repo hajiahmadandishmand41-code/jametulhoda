@@ -139,7 +139,7 @@ try {
 
     const uploadMatch = url.pathname.match(/\/storage\/v1\/upload\/resumable\/sign\/[^/]+\/(\d+)$/);
     if (uploadMatch && req.method() === 'PATCH') {
-      if (failureMode === 'patch-network') {
+      if (failureMode === 'patch-network' || (failureMode === 'patch-network-once' && abortedPatchAttempts === 0)) {
         abortedPatchAttempts++;
         return route.abort('failed');
       }
@@ -351,6 +351,21 @@ try {
       && signedPutAttempts === putsBeforeFallback + 1
       && storedObjects.get(fallbackPath)?.mode === 'signed-put'
       && storedObjects.get(fallbackPath)?.size === largeVideo.length);
+  failureMode = 'patch-network-once';
+  const retryPath = 'staging/direct-' + (grantSequence + 1) + '.mp4';
+  const abortsBeforeRetry = abortedPatchAttempts;
+  const putsBeforeRetry = signedPutAttempts;
+  await page.goto(appOrigin + '/admin/test');
+  await page.locator('input[name="video_files[]"]').setInputFiles({
+    name: 'large-video.mp4', mimeType: 'video/mp4', buffer: largeVideo,
+  });
+  await page.locator('button[type="submit"]').click();
+  await page.locator('#saved').waitFor({ timeout: 180000 });
+  check('transient TUS PATCH network failure resumes from server offset without restarting',
+    abortedPatchAttempts === abortsBeforeRetry + 1
+      && signedPutAttempts === putsBeforeRetry
+      && storedObjects.get(retryPath)?.mode === 'tus'
+      && storedObjects.get(retryPath)?.size === largeVideo.length);
   failureMode = '';
 
   // Unknown formats such as ZIP/7Z/XLSX must also upload directly and be
@@ -374,9 +389,9 @@ try {
     appPosts.length === 4 && appPosts[3].directAttachmentPathCount === 1
       && appPosts[3].directVideoPathCount === 0 && !appPosts[3].containsGenericName);
   const signedPutHeaders = signedPutRequestHeaders[signedPutRequestHeaders.length - 1] || {};
-  check('signed PUT sends exact raw file bytes with server-declared MIME and cache policy',
+  check('signed PUT sends exact raw file bytes with server-declared MIME and avoids unnecessary CORS headers',
     String(signedPutHeaders['content-type'] || '').toLowerCase() === 'application/octet-stream'
-      && String(signedPutHeaders['cache-control'] || '').toLowerCase() === 'max-age=3600'
+      && !('cache-control' in signedPutHeaders)
       && !String(signedPutHeaders['content-type'] || '').toLowerCase().startsWith('multipart/form-data;'),
     JSON.stringify(signedPutHeaders));
 
