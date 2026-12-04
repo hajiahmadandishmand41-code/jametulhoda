@@ -168,10 +168,11 @@ function supabaseStorageBucket(): string {
 function supabaseTusUploadEndpoint(string $endpoint): string {
     $endpoint = rtrim(trim($endpoint), '/');
     if ($endpoint === '') return '';
-    if (str_ends_with($endpoint, '/sign')) {
-        return substr($endpoint, 0, -strlen('/sign'));
-    }
-    return $endpoint;
+    // Signed upload tokens are authorized on Supabase's dedicated TUS
+    // route. The unsigned /upload/resumable route expects a user JWT and
+    // rejects x-signature-only requests.
+    if (str_ends_with($endpoint, '/sign')) return $endpoint;
+    return $endpoint . '/sign';
 }
 
 /**
