@@ -36,9 +36,6 @@ const check = (label, ok, detail = '') => {
   if (!ok) throw new Error(label + (detail ? ': ' + detail : ''));
 };
 
-check('fake Supabase CORS allows Cache-Control for signed PUT progress uploads',
-  corsHeaders['access-control-allow-headers'].split(',').some((name) => name.trim().toLowerCase() === 'cache-control'));
-
 
 const corsHeaders = {
   'access-control-allow-origin': appOrigin,
@@ -47,6 +44,10 @@ const corsHeaders = {
   'access-control-expose-headers': 'Location,Upload-Offset,Tus-Resumable',
   'cache-control': 'no-store',
 };
+
+check('fake Supabase CORS allows Cache-Control for signed PUT progress uploads',
+  corsHeaders['access-control-allow-headers'].split(',').some((name) => name.trim().toLowerCase() === 'cache-control'));
+
 
 const browser = await chromium.launch({ headless: true, executablePath: process.env.BROWSER_EXECUTABLE || undefined, args: ['--no-sandbox'] });
 try {
