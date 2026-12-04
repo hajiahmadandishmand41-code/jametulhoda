@@ -135,8 +135,8 @@ for (const [path, type] of [
 const storageOrigin = (process.env.SUPABASE_STORAGE_ORIGIN || '').replace(/\/$/, '');
 if (storageOrigin) {
   const siteOrigin = process.env.PROBE_SITE_ORIGIN || new URL(base).origin;
-  const preflight = async (label, path, method, requestedHeaders) => {
-    const response = await probe('OPTIONS', storageOrigin + path, {
+  const preflight = async (label, path, method, requestedHeaders, requestOrigin = storageOrigin) => {
+    const response = await probe('OPTIONS', requestOrigin + path, {
       headers: {
         Origin: siteOrigin,
         'Access-Control-Request-Method': method,
@@ -161,6 +161,21 @@ if (storageOrigin) {
   const uploadPath = '/storage/v1/object/upload/sign/site-media/staging/cors-preflight-check.jpg';
   const putCors = await preflight('signed PUT', uploadPath, 'PUT', 'content-type');
   check('Supabase CORS permits the direct signed PUT headers', putCors.allowed, putCors.detail);
+
+  // PHP returns a signed URL on the project API origin (*.supabase.co). The
+  // separate *.storage.supabase.co hostname is used for resumable TUS.
+  const storageHost = new URL(storageOrigin).hostname;
+  const projectApiHost = storageHost.replace(/\.storage\.supabase\.co$/i, '.supabase.co');
+  const projectApiOrigin = 'https://' + projectApiHost;
+  const signedPutApiCors = await preflight(
+    'signed PUT on project API origin',
+    '/storage/v1/object/upload/sign/site-media/staging/cors-preflight-check.jpg',
+    'PUT',
+    'content-type',
+    projectApiOrigin,
+  );
+  check('Supabase CORS permits signed PUT on the exact signed-URL origin',
+    signedPutApiCors.allowed, signedPutApiCors.detail);
 
   // The previous Production asset sent this extra header. Keep this result
   // informational: the fixed client no longer requires Cache-Control.
