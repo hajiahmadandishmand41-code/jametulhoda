@@ -237,18 +237,18 @@ try {
       return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'unknown action' }) });
     }
     if (url.pathname === '/admin/save' && req.method() === 'POST') {
-      formSnapshotAtSave = await page.evaluate(() => {
-        const form = document.querySelector('form');
-        return {
-          submitEvents: window.__jhdTestSubmitEvents || [],
-          datasets: form ? { directBusy: form.dataset.jhdDirectBusy, directReady: form.dataset.jhdDirectReady, optimizerBusy: form.dataset.uploadOptimizing, optimizerDone: form.dataset.uploadOptimized } : null,
-          hidden: form ? Array.from(form.querySelectorAll('input[type="hidden"]')).map((input) => ({name:input.name,value:input.value,disabled:input.disabled})) : [],
-          files: form ? Array.from(form.querySelectorAll('input[type="file"]')).map((input) => ({name:input.name,files:Array.from(input.files||[]).map((file)=>({name:file.name,size:file.size}))})) : [],
-          html: form ? form.innerHTML.slice(0,5000) : ''
-        };
-      }).catch((error) => ({snapshotError:error.message}));
+      // Do not evaluate the page from inside a navigation request route.
+      // The browser is waiting for this route to reply; awaiting page.evaluate()
+      // here can deadlock the navigation and exhaust the entire Actions job.
       const body = req.postDataBuffer() || Buffer.alloc(0);
       const bodyText = body.toString('latin1');
+      formSnapshotAtSave = {
+        method: req.method(),
+        path: url.pathname,
+        contentType: req.headers()['content-type'] || '',
+        bytes: body.length,
+        fieldNames: Array.from(bodyText.matchAll(/name="([^"]+)"/g), (match) => match[1]),
+      };
       appPosts.push({
         path: url.pathname,
         bytes: body.length,

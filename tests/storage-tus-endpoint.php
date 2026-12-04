@@ -26,6 +26,17 @@ function verifyTus(bool $ok, string $label): void {
     echo "PASS $label\n";
 }
 
+ 
+// The CI contract runs without a project-specific override. Confirm the Free
+// default is decimal 50 MB and that the lower general-file application cap
+// remains in force. An explicit env override is intentionally left untouched.
+$globalLimitOverride = getenv('SUPABASE_GLOBAL_FILE_SIZE_LIMIT_BYTES');
+if ($globalLimitOverride === false || trim($globalLimitOverride) === '') {
+    verifyTus($supabaseGlobalUploadLimit === 50_000_000, 'default Supabase Free global upload limit is 50 MB');
+    verifyTus(MAX_VIDEO_SIZE === 50_000_000, 'video and generic direct uploads respect the 50 MB global cap');
+    verifyTus(MAX_FILE_SIZE === 20 * 1024 * 1024, 'regular non-video files retain the lower 20 MiB application cap');
+}
+
 $original = [];
 foreach (['SUPABASE_URL', 'SUPABASE_TUS_ENDPOINT', 'SUPABASE_STORAGE_BUCKET'] as $key) {
     $original[$key] = getenv($key);
