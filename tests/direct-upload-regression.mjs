@@ -28,6 +28,7 @@ const uploads = new Map();
 const storedObjects = new Map();
 const finalizedPaths = new Set();
 const appPosts = [];
+let formSnapshotAtSave = null;
 const prematureSaves = [];
 const signedPutRequestHeaders = [];
 
@@ -236,6 +237,16 @@ try {
       return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'unknown action' }) });
     }
     if (url.pathname === '/admin/save' && req.method() === 'POST') {
+      formSnapshotAtSave = await page.evaluate(() => {
+        const form = document.querySelector('form');
+        return {
+          submitEvents: window.__jhdTestSubmitEvents || [],
+          datasets: form ? { directBusy: form.dataset.jhdDirectBusy, directReady: form.dataset.jhdDirectReady, optimizerBusy: form.dataset.uploadOptimizing, optimizerDone: form.dataset.uploadOptimized } : null,
+          hidden: form ? Array.from(form.querySelectorAll('input[type="hidden"]')).map((input) => ({name:input.name,value:input.value,disabled:input.disabled})) : [],
+          files: form ? Array.from(form.querySelectorAll('input[type="file"]')).map((input) => ({name:input.name,files:Array.from(input.files||[]).map((file)=>({name:file.name,size:file.size}))})) : [],
+          html: form ? form.innerHTML.slice(0,5000) : ''
+        };
+      }).catch((error) => ({snapshotError:error.message}));
       const body = req.postDataBuffer() || Buffer.alloc(0);
       const bodyText = body.toString('latin1');
       appPosts.push({
@@ -248,6 +259,7 @@ try {
         directVideoPathCount: (bodyText.match(/name="jhd_direct\[video_files\]\[\]"/g) || []).length,
         directAttachmentPathCount: (bodyText.match(/name="jhd_direct\[attachment_files\]\[\]"/g) || []).length,
         directPathCount: (bodyText.match(/name="jhd_direct\[[^\]]+\]\[\]"/g) || []).length,
+        fieldNames: Array.from(bodyText.matchAll(/name="([^"]+)"/g), (match) => match[1]),
       });
       const submittedPaths = Array.from(bodyText.matchAll(/name="jhd_direct\[[^\]]+\]\[\]"\r?\n\r?\n([^\r\n]+)/g), (match) => match[1].trim());
       const allSubmittedPathsFinalized = submittedPaths.length > 0
@@ -292,7 +304,7 @@ try {
     await page.locator('#saved').waitFor({ timeout: 30000 });
   } catch (error) {
     const status = await page.locator('[data-jhd-direct-status-global]').innerText().catch(() => '(no upload status panel)');
-    throw new Error('Direct upload browser regression did not complete. Status: ' + status.slice(0, 2000) + '; network: ' + browserDiagnostics.slice(-30).join(' | ') + '; submits: ' + JSON.stringify(await page.evaluate(() => window.__jhdTestSubmitEvents || [])) + '; appPosts: ' + JSON.stringify(appPosts) + '; prematureSaves: ' + JSON.stringify(prematureSaves) + '; finalized: ' + JSON.stringify(Array.from(finalizedPaths)) + '; uploads: ' + JSON.stringify(Array.from(uploads.entries())) + '; original: ' + error.message);
+    throw new Error('Direct upload browser regression did not complete. Status: ' + status.slice(0, 2000) + '; network: ' + browserDiagnostics.slice(-30).join(' | ') + '; submits: ' + JSON.stringify(await page.evaluate(() => window.__jhdTestSubmitEvents || [])) + '; formAtSave: ' + JSON.stringify(formSnapshotAtSave) + '; appPosts: ' + JSON.stringify(appPosts) + '; prematureSaves: ' + JSON.stringify(prematureSaves) + '; finalized: ' + JSON.stringify(Array.from(finalizedPaths)) + '; uploads: ' + JSON.stringify(Array.from(uploads.entries())) + '; original: ' + error.message);
   }
 
   check('all selected files were uploaded directly and finalized', storedObjects.size === expectedFileCount, storedObjects.size + '/' + expectedFileCount);
