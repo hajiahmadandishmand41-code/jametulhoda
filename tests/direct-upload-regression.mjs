@@ -105,7 +105,7 @@ try {
       });
     }
 
-    const uploadMatch = url.pathname.match(/\\/storage\\/v1\\/upload\\/resumable\\/sign\\/[^/]+\\/(\\d+)$/);
+    const uploadMatch = url.pathname.match(/\/storage\/v1\/upload\/resumable\/sign\/[^/]+\/(\d+)$/);
     if (uploadMatch && req.method() === 'PATCH') {
       if (failureMode === 'patch-network') {
         abortedPatchAttempts++;
