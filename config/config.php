@@ -100,7 +100,7 @@ $supabaseGlobalUploadLimit = (int)env_value('SUPABASE_GLOBAL_FILE_SIZE_LIMIT_BYT
 if ($supabaseGlobalUploadLimit < 1) $supabaseGlobalUploadLimit = 50 * 1024 * 1024;
 define('MAX_FILE_SIZE', min(20 * 1024 * 1024, $supabaseGlobalUploadLimit));
 define('MAX_VIDEO_SIZE', min(150 * 1024 * 1024, $supabaseGlobalUploadLimit));
-define('ALLOWED_IMG',   ['image/jpeg','image/png','image/gif','image/webp']);
+define('ALLOWED_IMG',   ['image/jpeg','image/png','image/gif','image/webp','image/avif']);
 define('ALLOWED_AUDIO', ['audio/mpeg','audio/mp3','audio/ogg','audio/wav','audio/mp4','audio/x-m4a','audio/x-mpeg']);
 define('ALLOWED_VIDEO', ['video/mp4','video/webm','video/ogg','video/quicktime','video/x-matroska']);
 
