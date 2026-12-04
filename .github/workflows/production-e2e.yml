@@ -1,9 +1,9 @@
 name: Production checks
 
 # Two independent checks against a live deployment:
-#   • probe — unauthenticated, needs no secrets, runs on every push and can also
-#     be started manually. Verifies routing, security headers, protected paths,
-#     static assets, the installer state and the platform request-size ceiling.
+#   • probe — bounded unauthenticated health checks for public routes, security
+#     headers, admin redirects, static assets and the serverless upload boundary.
+#     A Vercel security challenge is explicitly reported as inconclusive.
 #   • audit — full end-to-end operator flow (admin login, database tables,
 #     content creation with image/video/audio/PDF uploads, publication and
 #     public media verification). Runs on every push too, but only when the
@@ -101,6 +101,7 @@ jobs:
           node --check assets/js/supabase-direct-upload.js
           node --check assets/js/upload-optimize.js
           node --check tests/direct-upload-regression.mjs
+          node --check tests/production-probe.mjs
           node --check tests/production-e2e.mjs
 
       - name: Verify large-file direct/resumable submit invariant
