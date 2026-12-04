@@ -93,9 +93,14 @@ define('UPLOAD_IMAGES', 'images');
 define('UPLOAD_AUDIO', env_value('UPLOAD_AUDIO_DIR', 'audios'));
 define('UPLOAD_VIDEO', env_value('UPLOAD_VIDEO_DIR', 'videos'));
 define('UPLOAD_DOCUMENTS', 'documents');
-define('MAX_FILE_SIZE', 20 * 1024 * 1024);
-define('MAX_VIDEO_SIZE', 150 * 1024 * 1024);
-define('ALLOWED_IMG',   ['image/jpeg','image/png','image/gif','image/webp']);
+// Supabase Free projects have a 50 MB (50,000,000-byte) global upload cap.
+// Keep this default aligned with Storage; paid projects can override it with
+// SUPABASE_GLOBAL_FILE_SIZE_LIMIT_BYTES after checking the project dashboard.
+$supabaseGlobalUploadLimit = (int)env_value('SUPABASE_GLOBAL_FILE_SIZE_LIMIT_BYTES', '50000000');
+if ($supabaseGlobalUploadLimit < 1) $supabaseGlobalUploadLimit = 50_000_000;
+define('MAX_FILE_SIZE', min(20 * 1024 * 1024, $supabaseGlobalUploadLimit));
+define('MAX_VIDEO_SIZE', min(150 * 1024 * 1024, $supabaseGlobalUploadLimit));
+define('ALLOWED_IMG',   ['image/jpeg','image/png','image/gif','image/webp','image/avif']);
 define('ALLOWED_AUDIO', ['audio/mpeg','audio/mp3','audio/ogg','audio/wav','audio/mp4','audio/x-m4a','audio/x-mpeg']);
 define('ALLOWED_VIDEO', ['video/mp4','video/webm','video/ogg','video/quicktime','video/x-matroska']);
 

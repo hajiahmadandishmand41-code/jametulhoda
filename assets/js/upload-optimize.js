@@ -42,9 +42,10 @@
     }
   }
 
+  // Only JPEG is re-encoded. Canvas conversion can flatten animated GIF/WebP,
+  // change AVIF/PNG data or metadata. Those formats are sent unchanged to Storage.
   function isImageFile(file) {
-    return !!file && typeof file.type === 'string' && file.type.indexOf('image/') === 0
-      && file.type.indexOf('image/svg') !== 0;
+    return !!file && file.type === 'image/jpeg';
   }
 
   function needsWork(file) {

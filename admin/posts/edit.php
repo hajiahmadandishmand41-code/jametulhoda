@@ -152,6 +152,70 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 requireMediaUploads(...$mediaUploadResults);
             }
 
+            // Upload and verify every newly selected gallery image before
+            // changing the post row. This prevents a text edit from succeeding
+            // while the selected image fails during Storage adoption/linking.
+            if (!$error) {
+                try {
+                    $galleryImagesToAttach = [];
+                    foreach (jhdDirectUploadPaths('images') as $directPath) {
+                        $imgPath = adoptDirectUpload($directPath, 'image', contentStorageFolder($storageEntity, $id));
+                        if (!$imgPath) {
+                            throw new RuntimeException('یکی از تصاویر مستقیم گالری در Storage ثبت نشد.' . storageFailureHint());
+                        }
+                        $galleryImagesToAttach[] = [$imgPath, ''];
+                    }
+
+                    if (!empty($_FILES['images']['name'][0])) {
+                        $imageErrors = [];
+                        foreach ($_FILES['images']['name'] as $k => $name) {
+                            if ($name === '' || !isset($_FILES['images']['tmp_name'][$k])) continue;
+                            if (($_FILES['images']['error'][$k] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) continue;
+                            if (($_FILES['images']['error'][$k] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+                                $imageErrors[] = jhd_upload_error_message((int)$_FILES['images']['error'][$k]);
+                                continue;
+                            }
+                            $file = [
+                                'name'     => $name,
+                                'type'     => $_FILES['images']['type'][$k] ?? '',
+                                'tmp_name' => $_FILES['images']['tmp_name'][$k] ?? '',
+                                'error'    => $_FILES['images']['error'][$k],
+                                'size'     => $_FILES['images']['size'][$k] ?? 0,
+                            ];
+                            $imgPath = uploadContentImage($file, $storageEntity, $id);
+                            if ($imgPath) {
+                                $galleryImagesToAttach[] = [$imgPath, (string)($_POST['image_alts'][$k] ?? '')];
+                            } else {
+                                $imageErrors[] = 'یکی از تصاویر پیوست معتبر نیست (فرمت JPG/PNG/GIF/WebP/AVIF و حداکثر حجم مجاز).' . storageFailureHint();
+                            }
+                        }
+                        if ($imageErrors) {
+                            throw new RuntimeException(implode(' ', array_slice(array_unique($imageErrors), 0, 3)));
+                        }
+                    }
+
+                    // Add links only after every image has finished and passed validation.
+                    // If a link insert fails, roll back the whole gallery batch.
+                    if ($galleryImagesToAttach) {
+                        $db->beginTransaction();
+                        try {
+                            foreach ($galleryImagesToAttach as [$imgPath, $imageAlt]) {
+                                addPostImageUnique($id, $imgPath, $imageAlt, false);
+                            }
+                            $db->commit();
+                        } catch (Throwable $galleryError) {
+                            if ($db->inTransaction()) $db->rollBack();
+                            throw $galleryError;
+                        }
+                    }
+                } catch (Throwable $galleryError) {
+                    error_log('Post gallery update failed before post metadata update: ' . get_class($galleryError));
+                    $error = $galleryError instanceof RuntimeException
+                        ? $galleryError->getMessage()
+                        : 'ثبت تصاویر گالری ناموفق شد؛ متن و مشخصات مطلب تغییر نکرد.';
+                }
+            }
+
             if (!$error) {
                 ensureFeaturedVideoColumn();
                 $stmt = $db->prepare(
@@ -166,44 +230,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
 
                 syncPrimaryMediaFile('post', $id, 'video', $featVid, $title);
-
-                // تصاویر اضافی تازه (با ترتیب واقعی در post_images.sort_order)
-                foreach (jhdDirectUploadPaths('images') as $directPath) {
-                    $imgPath = adoptDirectUpload($directPath, 'image', contentStorageFolder($storageEntity, $id));
-                    if ($imgPath) {
-                        addPostImageUnique($id, $imgPath, '', false);
-                    } else {
-                        throw new RuntimeException('یکی از تصاویر مستقیم گالری در Storage ثبت نشد.' . storageFailureHint());
-                    }
-                }
-                if (!empty($_FILES['images']['name'][0])) {
-                    $imageErrors = [];
-                    foreach ($_FILES['images']['name'] as $k => $name) {
-                        if ($name === '' || !isset($_FILES['images']['tmp_name'][$k])) continue;
-                        if (($_FILES['images']['error'][$k] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) continue;
-                        if (($_FILES['images']['error'][$k] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-                            $imageErrors[] = jhd_upload_error_message((int)$_FILES['images']['error'][$k]);
-                            continue;
-                        }
-                        $file = [
-                            'name'     => $name,
-                            'type'     => $_FILES['images']['type'][$k] ?? '',
-                            'tmp_name' => $_FILES['images']['tmp_name'][$k] ?? '',
-                            'error'    => $_FILES['images']['error'][$k],
-                            'size'     => $_FILES['images']['size'][$k] ?? 0,
-                        ];
-                        $imgPath = uploadContentImage($file, $storageEntity, $id);
-                        if ($imgPath) {
-                            // بدون امکان رکورد تکراری؛ همان مسیر دوبار ثبت نمی‌شود.
-                            addPostImageUnique($id, $imgPath, (string)($_POST['image_alts'][$k] ?? ''), false);
-                        } else {
-                            $imageErrors[] = 'یکی از تصاویر پیوست معتبر نیست (فرمت JPG/PNG/GIF/WebP و حداکثر ۲۰ مگابایت).' . storageFailureHint();
-                        }
-                    }
-                    if ($imageErrors) {
-                        throw new RuntimeException(implode(' ', array_slice(array_unique($imageErrors), 0, 3)));
-                    }
-                }
 
                 // انتخاب‌های رسانهٔ شاخص از همین فرم (چند تصویر و چند ویدیو).
                 if (isset($_POST['featured_images'])) {

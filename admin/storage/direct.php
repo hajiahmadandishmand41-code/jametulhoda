@@ -48,7 +48,10 @@ try {
         $kind = (string)$descriptor['kind'];
         $mime = (string)$descriptor['mime'];
         $max = in_array($kind, ['video','file'], true) ? MAX_VIDEO_SIZE : MAX_FILE_SIZE;
-        if ($size > $max) $fail('حجم فایل از سقف مجاز این نوع فایل بیشتر است. حداکثر حجم این فایل ۱۵۰ مگابایت است.', 413);
+        if ($size > $max) {
+            $limitLabel = number_format($max / (1024 * 1024), 1, '.', '');
+            $fail('حجم فایل از سقف مجاز این نوع فایل بیشتر است. حداکثر حجم فعلی ' . $limitLabel . ' MiB است.', 413);
+        }
         $ext = (string)$descriptor['extension'];
         foreach ($_SESSION['direct_uploads'] ?? [] as $oldKey => $claim) {
             if (($claim['expires'] ?? 0) < time()) unset($_SESSION['direct_uploads'][$oldKey]);
@@ -65,7 +68,7 @@ try {
         getDB()->prepare("INSERT INTO pending_uploads (reference, not_before) VALUES (?, NOW()+INTERVAL '24 hours') ON CONFLICT DO NOTHING")
             ->execute([$public]);
 
-        $_SESSION['direct_uploads'][$key] = ['size'=>$size, 'kind'=>$kind, 'mime'=>$mime, 'expires'=>time()+7200, 'verified'=>false];
+        $_SESSION['direct_uploads'][$key] = ['name'=>$name, 'size'=>$size, 'kind'=>$kind, 'mime'=>$mime, 'expires'=>time()+7200, 'verified'=>false];
         echo json_encode([
             'request_id' => basename($key),
             'mime' => $mime,

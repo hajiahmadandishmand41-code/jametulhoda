@@ -157,8 +157,8 @@ document.querySelectorAll('input[type="file"]').forEach(function (input) {
         var limit = isVideo ? videoLimit : otherLimit;
         for (var i = 0; i < (this.files || []).length; i++) {
             if (this.files[i].size > limit) {
-                var mb = Math.round(limit / 1024 / 1024);
-                alert('فایل «' + this.files[i].name + '» از سقف ' + mb + 'MB بیشتر است.');
+                var mib = (limit / 1024 / 1024).toFixed(1);
+                alert('فایل «' + this.files[i].name + '» از سقف ' + mib + ' MiB بیشتر است.');
                 this.value = '';
                 return;
             }

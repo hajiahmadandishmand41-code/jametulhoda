@@ -6,6 +6,9 @@ import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 
 const directScript = fs.readFileSync(new URL('../assets/js/supabase-direct-upload.js', import.meta.url), 'utf8');
+if (!directScript.includes("xhr.upload.addEventListener('progress'")) {
+  throw new Error('XHR upload progress listener is required for signed PUT and TUS PATCH.');
+}
 const optimizeScript = fs.readFileSync(new URL('../assets/js/upload-optimize.js', import.meta.url), 'utf8');
 const fixtureVideo = fs.readFileSync(new URL('./fixtures/video.mp4', import.meta.url));
 const limit = 4.5 * 1024 * 1024;
@@ -14,7 +17,7 @@ const smallVideo = Buffer.from(fixtureVideo);
 const expectedFileCount = 2;
 const appOrigin = 'http://jhd-upload.test';
 const storageOrigin = 'https://test-project.storage.supabase.co';
-const endpoint = storageOrigin + '/storage/v1/upload/resumable';
+const endpoint = storageOrigin + '/storage/v1/upload/resumable/sign';
 let grantSequence = 0;
 let failureMode = '';
 let signedPutAttempts = 0;
@@ -25,6 +28,7 @@ const uploads = new Map();
 const storedObjects = new Map();
 const finalizedPaths = new Set();
 const appPosts = [];
+let formSnapshotAtSave = null;
 const prematureSaves = [];
 const signedPutRequestHeaders = [];
 
@@ -33,13 +37,18 @@ const check = (label, ok, detail = '') => {
   if (!ok) throw new Error(label + (detail ? ': ' + detail : ''));
 };
 
+
 const corsHeaders = {
   'access-control-allow-origin': appOrigin,
   'access-control-allow-methods': 'POST,PUT,PATCH,HEAD,OPTIONS',
-  'access-control-allow-headers': 'Tus-Resumable,Upload-Length,Upload-Metadata,x-signature,Upload-Offset,Content-Type',
+  'access-control-allow-headers': 'Tus-Resumable,Upload-Length,Upload-Metadata,x-signature,Upload-Offset,Content-Type,Cache-Control',
   'access-control-expose-headers': 'Location,Upload-Offset,Tus-Resumable',
   'cache-control': 'no-store',
 };
+
+check('fake Supabase CORS allows Cache-Control for signed PUT progress uploads',
+  corsHeaders['access-control-allow-headers'].split(',').some((name) => name.trim().toLowerCase() === 'cache-control'));
+
 
 const browser = await chromium.launch({ headless: true, executablePath: process.env.BROWSER_EXECUTABLE || undefined, args: ['--no-sandbox'] });
 try {
@@ -49,6 +58,32 @@ try {
     viewport: { width: 390, height: 844 },
   });
   const page = await context.newPage();
+  await page.addInitScript(() => {
+    window.__jhdTestSubmitEvents = [];
+    document.addEventListener('submit', (event) => {
+      const form = event.target;
+      const row = {
+        at: Date.now(),
+        action: form && form.action,
+        directBusy: form && form.dataset.jhdDirectBusy || '',
+        directReady: form && form.dataset.jhdDirectReady || '',
+        optimizerBusy: form && form.dataset.uploadOptimizing || '',
+        optimizerDone: form && form.dataset.uploadOptimized || '',
+        fileBytes: form ? Array.from(form.querySelectorAll('input[type="file"]')).flatMap((input) => Array.from(input.files || []).map((file) => file.size)) : [],
+        submitter: event.submitter ? (event.submitter.name || event.submitter.textContent || event.submitter.tagName) : ''
+      };
+      window.__jhdTestSubmitEvents.push(row);
+      queueMicrotask(() => { row.defaultPreventedAfterDispatch = event.defaultPrevented; });
+    }, true);
+  });
+
+  const browserDiagnostics = [];
+  page.on('pageerror', (error) => browserDiagnostics.push('pageerror: ' + error.message));
+  page.on('requestfailed', (request) => browserDiagnostics.push('requestfailed: ' + request.method() + ' ' + request.url() + ' ' + (request.failure()?.errorText || '')));
+  page.on('response', (response) => {
+    if (response.status() >= 400) browserDiagnostics.push('HTTP ' + response.status() + ' ' + response.request().method() + ' ' + response.url());
+  });
+
 
   await page.route(storageOrigin + '/**', async (route) => {
     const req = route.request();
@@ -65,18 +100,11 @@ try {
       signedPutRequestHeaders.push(headers);
       const path = url.pathname.slice(signedPutPrefix.length);
       const grant = grants.get(path);
-      const multipart = req.postDataBuffer() || Buffer.alloc(0);
-      const contentType = headers['content-type'] || '';
-      const boundaryMatch = contentType.match(/boundary=(?:"([^"]+)"|([^;]+))/i);
-      const boundary = boundaryMatch ? (boundaryMatch[1] || boundaryMatch[2]).trim() : '';
-      const endMarker = boundary ? Buffer.concat([Buffer.from([13, 10]), Buffer.from('--' + boundary + '--')]) : Buffer.alloc(0);
-      const endOffset = endMarker.length ? multipart.lastIndexOf(endMarker) : -1;
-      const fileMarker = grant ? Buffer.from('filename="' + grant.name + '"') : Buffer.alloc(0);
-      const fileOffset = fileMarker.length ? multipart.indexOf(fileMarker) : -1;
-      const headerEnd = fileOffset >= 0 ? multipart.indexOf(Buffer.from([13, 10, 13, 10]), fileOffset) : -1;
-      const bytes = headerEnd >= 0 && endOffset >= headerEnd + 4 ? multipart.subarray(headerEnd + 4, endOffset) : Buffer.alloc(0);
-      if (!grant || url.searchParams.get('token') !== grant.token || bytes.length !== grant.size) {
-        return route.fulfill({ status: 403, headers: corsHeaders, body: 'invalid signed PUT grant or multipart body' });
+      const bytes = req.postDataBuffer() || Buffer.alloc(0);
+      const contentType = String(headers['content-type'] || '').toLowerCase();
+      if (!grant || url.searchParams.get('token') !== grant.token
+          || bytes.length !== grant.size || contentType !== String(grant.mime).toLowerCase()) {
+        return route.fulfill({ status: 403, headers: corsHeaders, body: 'invalid signed PUT grant or raw binary body' });
       }
       storedObjects.set(path, { size: bytes.length, data: bytes, kind: grant.kind, mode: 'signed-put', chunks: [] });
       return route.fulfill({
@@ -86,7 +114,7 @@ try {
       });
     }
 
-    if (url.pathname === '/storage/v1/upload/resumable' && req.method() === 'POST') {
+    if (url.pathname === '/storage/v1/upload/resumable/sign' && req.method() === 'POST') {
       if(failureMode==='storage') return route.fulfill({status:403,headers:corsHeaders,body:'quota or policy rejected upload'});
       const metadata = {};
       for (const item of (headers['upload-metadata'] || '').split(',')) {
@@ -109,7 +137,7 @@ try {
       });
     }
 
-    const uploadMatch = url.pathname.match(/\/storage\/v1\/upload\/resumable\/[^/]+\/(\d+)$/);
+    const uploadMatch = url.pathname.match(/\/storage\/v1\/upload\/resumable\/sign\/[^/]+\/(\d+)$/);
     if (uploadMatch && req.method() === 'PATCH') {
       if (failureMode === 'patch-network') {
         abortedPatchAttempts++;
@@ -209,8 +237,18 @@ try {
       return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'unknown action' }) });
     }
     if (url.pathname === '/admin/save' && req.method() === 'POST') {
+      // Do not evaluate the page from inside a navigation request route.
+      // The browser is waiting for this route to reply; awaiting page.evaluate()
+      // here can deadlock the navigation and exhaust the entire Actions job.
       const body = req.postDataBuffer() || Buffer.alloc(0);
       const bodyText = body.toString('latin1');
+      formSnapshotAtSave = {
+        method: req.method(),
+        path: url.pathname,
+        contentType: req.headers()['content-type'] || '',
+        bytes: body.length,
+        fieldNames: Array.from(bodyText.matchAll(/name="([^"]+)"/g), (match) => match[1]),
+      };
       appPosts.push({
         path: url.pathname,
         bytes: body.length,
@@ -221,6 +259,7 @@ try {
         directVideoPathCount: (bodyText.match(/name="jhd_direct\[video_files\]\[\]"/g) || []).length,
         directAttachmentPathCount: (bodyText.match(/name="jhd_direct\[attachment_files\]\[\]"/g) || []).length,
         directPathCount: (bodyText.match(/name="jhd_direct\[[^\]]+\]\[\]"/g) || []).length,
+        fieldNames: Array.from(bodyText.matchAll(/name="([^"]+)"/g), (match) => match[1]),
       });
       const submittedPaths = Array.from(bodyText.matchAll(/name="jhd_direct\[[^\]]+\]\[\]"\r?\n\r?\n([^\r\n]+)/g), (match) => match[1].trim());
       const allSubmittedPathsFinalized = submittedPaths.length > 0
@@ -261,7 +300,12 @@ try {
   ]);
   check('mobile browser test uses a video larger than Vercel body cap', largeVideo.length > limit, String(largeVideo.length) + ' bytes');
   await page.locator('button[type="submit"]').click();
-  await page.locator('#saved').waitFor({ timeout: 180000 });
+  try {
+    await page.locator('#saved').waitFor({ timeout: 30000 });
+  } catch (error) {
+    const status = await page.locator('[data-jhd-direct-status-global]').innerText().catch(() => '(no upload status panel)');
+    throw new Error('Direct upload browser regression did not complete. Status: ' + status.slice(0, 2000) + '; network: ' + browserDiagnostics.slice(-30).join(' | ') + '; submits: ' + JSON.stringify(await page.evaluate(() => window.__jhdTestSubmitEvents || [])) + '; formAtSave: ' + JSON.stringify(formSnapshotAtSave) + '; appPosts: ' + JSON.stringify(appPosts) + '; prematureSaves: ' + JSON.stringify(prematureSaves) + '; finalized: ' + JSON.stringify(Array.from(finalizedPaths)) + '; uploads: ' + JSON.stringify(Array.from(uploads.entries())) + '; original: ' + error.message);
+  }
 
   check('all selected files were uploaded directly and finalized', storedObjects.size === expectedFileCount, storedObjects.size + '/' + expectedFileCount);
   check('13 MiB video was stored in fake Supabase object store', storedObjects.get('staging/direct-1.mp4')?.size === largeVideo.length, String(largeVideo.length) + ' bytes');
@@ -330,9 +374,10 @@ try {
     appPosts.length === 4 && appPosts[3].directAttachmentPathCount === 1
       && appPosts[3].directVideoPathCount === 0 && !appPosts[3].containsGenericName);
   const signedPutHeaders = signedPutRequestHeaders[signedPutRequestHeaders.length - 1] || {};
-  check('signed PUT uses multipart FormData and no unnecessary custom headers',
-    String(signedPutHeaders['content-type'] || '').toLowerCase().startsWith('multipart/form-data;')
-      && !Object.keys(signedPutHeaders).some((name) => ['x-upsert','cache-control'].includes(name.toLowerCase())),
+  check('signed PUT sends exact raw file bytes with server-declared MIME and cache policy',
+    String(signedPutHeaders['content-type'] || '').toLowerCase() === 'application/octet-stream'
+      && String(signedPutHeaders['cache-control'] || '').toLowerCase() === 'max-age=3600'
+      && !String(signedPutHeaders['content-type'] || '').toLowerCase().startsWith('multipart/form-data;'),
     JSON.stringify(signedPutHeaders));
 
   const putsBeforeRejectedCases = signedPutAttempts;

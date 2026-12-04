@@ -2,9 +2,9 @@
 /**
  * Signed TUS endpoint contract tests.
  *
- * Supabase's canonical resumable endpoint is /storage/v1/upload/resumable.
- * Signed upload tokens are passed in the x-signature header; /sign is not
- * appended to the TUS endpoint. These tests use in-memory environment
+ * Supabase registers signed resumable uploads under /storage/v1/upload/resumable/sign.
+ * Signed upload tokens are passed in the x-signature header on that dedicated route.
+ * These tests use in-memory environment
  * overrides and do not contact or mutate a Supabase project.
  *
  * Reference:
@@ -26,6 +26,17 @@ function verifyTus(bool $ok, string $label): void {
     echo "PASS $label\n";
 }
 
+ 
+// The CI contract runs without a project-specific override. Confirm the Free
+// default is decimal 50 MB and that the lower general-file application cap
+// remains in force. An explicit env override is intentionally left untouched.
+$globalLimitOverride = getenv('SUPABASE_GLOBAL_FILE_SIZE_LIMIT_BYTES');
+if ($globalLimitOverride === false || trim($globalLimitOverride) === '') {
+    verifyTus($supabaseGlobalUploadLimit === 50_000_000, 'default Supabase Free global upload limit is 50 MB');
+    verifyTus(MAX_VIDEO_SIZE === 50_000_000, 'video and generic direct uploads respect the 50 MB global cap');
+    verifyTus(MAX_FILE_SIZE === 20 * 1024 * 1024, 'regular non-video files retain the lower 20 MiB application cap');
+}
+
 $original = [];
 foreach (['SUPABASE_URL', 'SUPABASE_TUS_ENDPOINT', 'SUPABASE_STORAGE_BUCKET'] as $key) {
     $original[$key] = getenv($key);
@@ -42,27 +53,27 @@ $restore();
 putenv('SUPABASE_URL=https://abcdefghijklmnop.supabase.co');
 putenv('SUPABASE_TUS_ENDPOINT');
 $endpoint = supabaseTusEndpoint();
-verifyTus($endpoint === 'https://abcdefghijklmnop.storage.supabase.co/storage/v1/upload/resumable',
-    'default endpoint uses canonical resumable route and direct Storage hostname');
-verifyTus(!str_contains($endpoint, '/sign'), 'default endpoint does not append /sign');
+verifyTus($endpoint === 'https://abcdefghijklmnop.storage.supabase.co/storage/v1/upload/resumable/sign',
+    'default endpoint uses signed resumable route and direct Storage hostname');
+verifyTus(str_ends_with($endpoint, '/resumable/sign'), 'default endpoint uses the signed TUS route');
 verifyTus(!str_contains($endpoint, '/resumable/resumable'), 'default endpoint has no duplicated path');
 
-// 2. Configured endpoints remain canonical; legacy /sign is safely removed.
+// 2. Configured endpoints are normalized to the signed TUS route.
 $restore();
 putenv('SUPABASE_URL=https://abcdefghijklmnop.supabase.co');
 putenv('SUPABASE_TUS_ENDPOINT=https://abcdefghijklmnop.storage.supabase.co/storage/v1/upload/resumable');
-verifyTus(supabaseTusEndpoint() === 'https://abcdefghijklmnop.storage.supabase.co/storage/v1/upload/resumable',
-    'configured canonical endpoint is preserved');
+verifyTus(supabaseTusEndpoint() === 'https://abcdefghijklmnop.storage.supabase.co/storage/v1/upload/resumable/sign',
+    'configured base endpoint is normalized to signed route');
 
 $restore();
 putenv('SUPABASE_TUS_ENDPOINT=https://abcdefghijklmnop.storage.supabase.co/storage/v1/upload/resumable/sign/');
-verifyTus(supabaseTusEndpoint() === 'https://abcdefghijklmnop.storage.supabase.co/storage/v1/upload/resumable',
-    'legacy /sign suffix is stripped');
+verifyTus(supabaseTusEndpoint() === 'https://abcdefghijklmnop.storage.supabase.co/storage/v1/upload/resumable/sign',
+    'configured signed route is preserved');
 
 $restore();
 putenv('SUPABASE_TUS_ENDPOINT=https://example.test/custom/tus');
-verifyTus(supabaseTusEndpoint() === 'https://example.test/custom/tus',
-    'custom endpoint without /sign is preserved');
+verifyTus(supabaseTusEndpoint() === 'https://example.test/custom/tus/sign',
+    'custom endpoint is normalized to signed route');
 
 $restore();
 
@@ -78,11 +89,11 @@ verifyTus(!supabaseTokenIsCompactJws('a.b.c!'), 'a non-base64url character is re
 verifyTus(!supabaseTokenIsCompactJws('<html>error</html>'), 'an HTML error page is rejected');
 
 // 4. Endpoint helper normalisation is deterministic and idempotent.
-verifyTus(supabaseTusUploadEndpoint('https://x.test/upload/resumable') === 'https://x.test/upload/resumable',
-    'canonical endpoint remains unchanged');
-verifyTus(supabaseTusUploadEndpoint('https://x.test/upload/resumable/sign') === 'https://x.test/upload/resumable',
-    'legacy /sign suffix is removed');
-verifyTus(supabaseTusUploadEndpoint('  https://x.test/upload/resumable/  ') === 'https://x.test/upload/resumable',
+verifyTus(supabaseTusUploadEndpoint('https://x.test/upload/resumable') === 'https://x.test/upload/resumable/sign',
+    'base endpoint is normalized to signed route');
+verifyTus(supabaseTusUploadEndpoint('https://x.test/upload/resumable/sign') === 'https://x.test/upload/resumable/sign',
+    'signed /sign suffix is preserved');
+verifyTus(supabaseTusUploadEndpoint('  https://x.test/upload/resumable/  ') === 'https://x.test/upload/resumable/sign',
     'whitespace and trailing slash are normalised');
 verifyTus(supabaseTusUploadEndpoint('') === '', 'an empty endpoint stays empty');
 
@@ -93,8 +104,19 @@ $video = storageDirectUploadDescriptor('lecture.mp4');
 verifyTus($video['kind'] === 'video' && $video['mime'] === 'video/mp4', 'MP4 uses the video content type');
 $archive = storageDirectUploadDescriptor('backup.7z');
 verifyTus($archive['kind'] === 'file' && $archive['mime'] === 'application/octet-stream' && $archive['extension'] === '7z', 'unknown archive formats are preserved as safe downloads');
+$attachmentExtensions = ['zip','rar','7z','xls','xlsx','ppt','pptx','csv','txt','svg','html','js','bin'];
+foreach ($attachmentExtensions as $extension) {
+    $key = 'staging/' . str_repeat('a', 48) . '.' . $extension;
+    verifyTus(storageKey($key) === $key, 'Storage key accepts safe attachment extension .' . $extension);
+}
+$avif = storageDirectUploadDescriptor('poster.avif');
+verifyTus($avif['kind'] === 'image' && $avif['mime'] === 'image/avif', 'AVIF is classified with image/avif MIME');
 $spreadsheet = storageDirectUploadDescriptor('records.xlsx');
 verifyTus($spreadsheet['kind'] === 'file' && $spreadsheet['mime'] === 'application/octet-stream' && $spreadsheet['extension'] === 'xlsx', 'Office formats beyond DOCX are accepted as downloads');
+foreach (['php','phtml','phar','php3','php4','php5','php7','phps','cgi'] as $extension) {
+    $key = 'posts/shell.' . $extension;
+    verifyTus(storageKey($key) === '', 'server-executable storage suffix .' . $extension . ' is rejected');
+}
 $noExtension = storageDirectUploadDescriptor('attachment');
 verifyTus($noExtension['kind'] === 'file' && $noExtension['extension'] === 'bin', 'files without a safe extension are stored as .bin');
 $fixture = tempnam(sys_get_temp_dir(), 'jhd-upload-test-');
