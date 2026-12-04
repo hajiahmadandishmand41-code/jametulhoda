@@ -488,7 +488,7 @@
       }
       await Promise.all(Array.from({length:workers},function(){return worker();}));
       if(failureCount>0)throw new Error(failureCount+' فایل ناموفق است. فایل‌های دارای خطا را جداگانه دوباره امتحان کنید؛ اطلاعات فرم حفظ شده است.');
-      selected.entries.forEach(function(entry,index){addHidden(form,entry.input.name.replace(/\\[\\]$/,''),paths[index]);});
+      selected.entries.forEach(function(entry,index){addHidden(form,entry.input.name.replace(/\[\]$/,''),paths[index]);});
       var inputs=Array.prototype.slice.call(form.querySelectorAll('input[type="file"]'));
       inputs.forEach(function(input){
         if(input.disabled||!input.name)return;
@@ -545,7 +545,7 @@
     for(var i=0;i<originalEntries.length;i++){
       var key=originalEntries[i][0],value=originalEntries[i][1];
       if(!(value instanceof File)||!value.name||value.size<1){formData.append(key,value);continue;}
-      var field=key.replace(/\\[(?:\\d*)\\]$/,'');formData.append('jhd_direct['+field+'][]',paths[fileIndex++]);
+      var field=key.replace(/\[(?:\d*)\]$/,'');formData.append('jhd_direct['+field+'][]',paths[fileIndex++]);
     }
     var remainingBytes=0;formData.forEach(function(value){if(value instanceof File&&value.name&&value.size>0)remainingBytes+=value.size;});
     if(remainingBytes>DIRECT_THRESHOLD)throw new Error('یک فایل هنوز در درخواست AJAX باقی مانده است؛ ارسال متوقف شد.');
