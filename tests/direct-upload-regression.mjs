@@ -31,13 +31,14 @@ const appPosts = [];
 const prematureSaves = [];
 const signedPutRequestHeaders = [];
 
-check('fake Supabase CORS allows Cache-Control for signed PUT progress uploads',
-  corsHeaders['access-control-allow-headers'].split(',').some((name) => name.trim().toLowerCase() === 'cache-control'));
-
 const check = (label, ok, detail = '') => {
   console.log((ok ? 'PASS ' : 'FAIL ') + label + (detail ? ' — ' + detail : ''));
   if (!ok) throw new Error(label + (detail ? ': ' + detail : ''));
 };
+
+check('fake Supabase CORS allows Cache-Control for signed PUT progress uploads',
+  corsHeaders['access-control-allow-headers'].split(',').some((name) => name.trim().toLowerCase() === 'cache-control'));
+
 
 const corsHeaders = {
   'access-control-allow-origin': appOrigin,
