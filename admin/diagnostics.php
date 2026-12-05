@@ -98,6 +98,14 @@ try {
             <?php endforeach; ?>
         </ul>
         <?php endif; ?>
+        <?php /* هشدارهای غیرمسدودکننده: آپلود کار می‌کند اما مسیر ضعیف‌تری فعال است. */ ?>
+        <?php if (!empty($storage['warnings'])): ?>
+        <ul class="mb-2">
+            <?php foreach ($storage['warnings'] as $warning): ?>
+            <li class="text-warning"><?= sanitize((string)$warning) ?></li>
+            <?php endforeach; ?>
+        </ul>
+        <?php endif; ?>
         <div class="table-responsive">
             <table class="table admin-table mb-0">
                 <tbody>

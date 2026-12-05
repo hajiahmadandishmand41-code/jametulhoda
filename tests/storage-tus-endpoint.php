@@ -75,7 +75,27 @@ putenv('SUPABASE_TUS_ENDPOINT=https://example.test/custom/tus');
 verifyTus(supabaseTusEndpoint() === 'https://example.test/custom/tus/sign',
     'custom endpoint is normalized to signed route');
 
+// 2b. A self-hosted / custom-origin Supabase must still yield a usable route
+// instead of throwing and aborting /admin/storage/direct before signing.
 $restore();
+putenv('SUPABASE_URL=http://127.0.0.1:9999');
+putenv('SUPABASE_TUS_ENDPOINT');
+try {
+    $local = supabaseTusEndpoint();
+    verifyTus($local === 'http://127.0.0.1:9999/storage/v1/upload/resumable/sign',
+        'a non-supabase.co origin falls back to <origin>/storage/v1/upload/resumable/sign');
+} catch (Throwable $e) {
+    verifyTus(false, 'a non-supabase.co origin must not throw: ' . $e->getMessage());
+}
+$restore();
+putenv('SUPABASE_URL=https://storage.example.test');
+putenv('SUPABASE_TUS_ENDPOINT');
+try {
+    verifyTus(supabaseTusEndpoint() === 'https://storage.example.test/storage/v1/upload/resumable/sign',
+        'a custom storage domain resolves without SUPABASE_TUS_ENDPOINT');
+} catch (Throwable $e) {
+    verifyTus(false, 'a custom storage domain must not throw: ' . $e->getMessage());
+}
 
 // 3. Signed tokens must be compact JWS values before they reach the browser.
 $jwt = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk';
