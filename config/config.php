@@ -103,7 +103,9 @@ define('SITE_FOUNDING_YEAR', '2023');
 define('SITE_URL',    env_value('SITE_URL', env_value('VERCEL') ? 'https://jametulhoda.vercel.app' : 'https://jametulhoda.gt.tc'));
 define('SITE_EMAIL',  env_value('SITE_EMAIL', 'hajiahmads299@gmail.com'));
 define('SITE_PHONE',  env_value('SITE_PHONE', '0798228441'));
-define('SITE_ADDRESS',env_value('SITE_ADDRESS', 'کابل، افغانستان'));
+define('SITE_ADDRESS',env_value('SITE_ADDRESS', 'کمپنی کابل، سرک بیست متره، کابل، افغانستان'));
+// سازندهٔ وب‌سایت — نام رسمی طراح و سازندهٔ این سایت؛ در فوتر و WebSite JSON-LD منتشر می‌شود.
+define('SITE_DEVELOPER', env_value('SITE_DEVELOPER', 'حاجی احمد صالحی'));
 define('SITE_MAP_URL', env_value('SITE_MAP_URL', 'https://maps.app.goo.gl/S4h5qAetMdaVDEA48'));
 
 // Upload

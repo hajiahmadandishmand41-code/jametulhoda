@@ -4191,8 +4191,10 @@ function organizationJsonLd(): array {
     if (function_exists('getSetting')) {
         $email = (string)getSetting('email', SITE_EMAIL);
         $phone = (string)getSetting('phone', SITE_PHONE);
+        $street = trim((string)getSetting('address', SITE_ADDRESS));
         if (filter_var($email, FILTER_VALIDATE_EMAIL)) $data['email'] = 'mailto:' . $email;
         if ($phone !== '') $data['telephone'] = $phone;
+        if ($street !== '') $data['address']['streetAddress'] = $street;
 
         // sameAs: only the official profiles this site actually publishes.
         // Telegram is the fallback the public footer renders when no profile
@@ -4253,6 +4255,9 @@ function websiteJsonLd(): array {
         'url' => rtrim(SITE_URL, '/') . '/',
         'inLanguage' => 'fa-AF',
         'publisher' => ['@id' => rtrim(SITE_URL, '/') . '/#organization'],
+        // CreativeWork.creator — who built this website (not the school's
+        // founder, who is /#founder on the Organization node).
+        'creator' => ['@type' => 'Person', 'name' => defined('SITE_DEVELOPER') ? SITE_DEVELOPER : 'حاجی احمد صالحی'],
         'potentialAction' => [
             '@type' => 'SearchAction',
             'target' => rtrim(SITE_URL, '/') . '/search?q={search_term_string}',
