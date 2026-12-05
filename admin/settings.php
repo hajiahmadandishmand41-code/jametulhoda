@@ -57,6 +57,9 @@ $homepageCfg = jhd_homepage_settings();
 $homepageEnabled = $homepageCfg['sections'];
 $homepageHeroId = $homepageCfg['hero_post_id'];
 $aboutStripCfg = jhd_home_about_strip_settings();
+// بنر مهدوی «او می‌آید» — همان جدول settings، بدون migration.
+require_once __DIR__ . '/../includes/mahdi-banner.php';
+$mahdiCfg = jhd_mahdi_banner_settings();
 // ریل‌های انتهای مطلب: کلیدهای تازه در همان جدول settings (بدون migration).
 $railsCfg = jhd_content_rails_settings();
 $internalPagesCfg = jhd_internal_pages_config();
@@ -274,6 +277,26 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         }
         $aboutStripConfigValue = json_encode($aboutStripCfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
+        /*
+         * بنر مهدوی هم با نشانگر پنهان از درخواست ناقص جدا می‌شود؛ بدون
+         * نشانگر، تنظیم ذخیره‌شده دست‌نخورده می‌ماند.
+         */
+        $mahdiPosted = !empty($_POST['mahdi_banner_present']);
+        if ($mahdiPosted) {
+            $rawMahdi = $_POST['mahdi_banner'] ?? [];
+            if (!is_array($rawMahdi)) { http_response_code(400); exit('Invalid mahdi banner setting'); }
+            foreach (['enabled', 'interval'] as $mahdiField) {
+                if (isset($rawMahdi[$mahdiField]) && !is_string($rawMahdi[$mahdiField])) {
+                    http_response_code(400); exit('Invalid mahdi banner setting');
+                }
+            }
+            $mahdiCfg = jhd_normalize_mahdi_banner([
+                'enabled'  => !empty($rawMahdi['enabled']) ? 1 : 0,
+                'interval' => (int)($rawMahdi['interval'] ?? 7),
+            ]);
+        }
+        $mahdiConfigValue = json_encode($mahdiCfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
         $newLogo = '';
         if ($error === '' && (isset($_FILES['logo']) || jhdDirectUploadPath('logo') !== '')) {
             $directLogo = jhdDirectUploadPath('logo');
@@ -305,6 +328,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 upsertSetting($db, 'homepage_config', $homepageConfigValue);
                 if ($aboutStripPosted) {
                     upsertSetting($db, 'home_about_strip_config', $aboutStripConfigValue);
+                }
+                if ($mahdiPosted) {
+                    upsertSetting($db, 'mahdi_banner_config', $mahdiConfigValue);
                 }
                 upsertSetting($db, 'content_rails_config', $railsConfigValue);
                 if ($internalPagesPosted) {
@@ -347,10 +373,24 @@ $sets = array_merge($sets, $formValues);
 
 <form method="post" enctype="multipart/form-data" class="admin-form" autocomplete="off">
     <?= csrfField() ?>
+    <?php /* فهرست چسبان بخش‌ها: پرش سریع به هر پنل تنظیمات + ذخیرهٔ در دسترس. */ ?>
+    <nav class="admin-settings-nav" aria-label="فهرست بخش‌های تنظیمات">
+        <a href="#admin-site-info-heading"><i class="bi bi-gear" aria-hidden="true"></i>اطلاعات سایت</a>
+        <a href="#admin-about-strip-heading"><i class="bi bi-info-card" aria-hidden="true"></i>نوار معرفی</a>
+        <a href="#admin-mahdi-heading"><i class="bi bi-stars" aria-hidden="true"></i>بنر مهدوی</a>
+        <a href="#admin-interactions-heading"><i class="bi bi-chat-heart" aria-hidden="true"></i>لایک و نظرات</a>
+        <a href="#admin-homepage-heading"><i class="bi bi-house" aria-hidden="true"></i>صفحهٔ اصلی</a>
+        <a href="#admin-rails-heading"><i class="bi bi-layout-text-window-reverse" aria-hidden="true"></i>انتهای مطلب</a>
+        <a href="#admin-internal-pages-heading"><i class="bi bi-files" aria-hidden="true"></i>صفحات داخلی</a>
+        <a href="#admin-contact-heading"><i class="bi bi-telephone" aria-hidden="true"></i>تماس</a>
+        <a href="#admin-social-heading"><i class="bi bi-share" aria-hidden="true"></i>شبکه‌ها</a>
+        <a href="#admin-logo-heading"><i class="bi bi-image" aria-hidden="true"></i>نشان سایت</a>
+        <button type="submit" class="admin-settings-nav__save"><i class="bi bi-check2-circle" aria-hidden="true"></i>ذخیره</button>
+    </nav>
     <div class="row g-4 admin-settings-layout">
         <div class="col-lg-8">
             <section class="admin-card mb-4" aria-labelledby="admin-site-info-heading">
-                <div class="admin-card-header" id="admin-site-info-heading">اطلاعات سایت</div>
+                <div class="admin-card-header" id="admin-site-info-heading"><span><i class="bi bi-gear ms-2" aria-hidden="true"></i>اطلاعات سایت</span></div>
                 <div class="admin-card-body">
                     <div class="mb-3">
                         <label for="setting-site-name">نام سایت</label>
@@ -374,7 +414,7 @@ $sets = array_merge($sets, $formValues);
             </section>
 
             <section class="admin-card mb-4" aria-labelledby="admin-about-strip-heading">
-                <div class="admin-card-header" id="admin-about-strip-heading">نوار معرفی کوتاه صفحهٔ اصلی</div>
+                <div class="admin-card-header" id="admin-about-strip-heading"><span><i class="bi bi-info-card ms-2" aria-hidden="true"></i>نوار معرفی کوتاه صفحهٔ اصلی</span></div>
                 <div class="admin-card-body">
                     <input type="hidden" name="home_about_strip_present" value="1">
                     <label class="form-check form-switch mb-3">
@@ -409,8 +449,35 @@ $sets = array_merge($sets, $formValues);
                 </div>
             </section>
 
+            <section class="admin-card admin-mahdi-card mb-4" aria-labelledby="admin-mahdi-heading">
+                <div class="admin-card-header" id="admin-mahdi-heading"><span><i class="bi bi-stars ms-2" aria-hidden="true"></i>بنر مهدوی «او می‌آید»</span></div>
+                <div class="admin-card-body">
+                    <input type="hidden" name="mahdi_banner_present" value="1">
+                    <p class="admin-settings-help">اسلایدر سه‌اسلایدیِ سبک بالای صفحهٔ اصلی با تصویرهای نمادین (بدون چهره‌پردازی) و عبارت‌های «او می‌آید»، «إِنَّ جَدِّيَ الْحُسَيْنَ قُتِلُوا عَطَاشَى» و «أَمْلَأُ الْأَرْضَ قِسْطاً وَعَدْلاً». تعویض خودکار با مکث روی هاور، و احترام به کاهش حرکت در دستگاه کاربر.</p>
+                    <label class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="mahdi-banner-enabled" name="mahdi_banner[enabled]" value="1"<?= !empty($mahdiCfg['enabled']) ? ' checked' : '' ?>>
+                        <span class="form-check-label">نمایش بنر مهدوی در صفحهٔ اصلی</span>
+                    </label>
+                    <label class="form-label" for="mahdi-banner-interval">مدت نمایش هر اسلاید</label>
+                    <select id="mahdi-banner-interval" class="form-select" name="mahdi_banner[interval]" style="max-width:200px">
+                        <?php foreach ([5, 7, 10, 12] as $mahdiSeconds): ?>
+                        <option value="<?= $mahdiSeconds ?>"<?= (int)$mahdiCfg['interval'] === $mahdiSeconds ? ' selected' : '' ?>><?= jhd_count_label($mahdiSeconds) ?> ثانیه</option>
+                        <?php endforeach; ?>
+                    </select>
+                    <ul class="admin-mahdi-slides" aria-label="پیش‌نمایش اسلایدها">
+                        <?php foreach (jhd_mahdi_banner_slides() as $mahdiSlide): ?>
+                        <li>
+                            <img src="<?= sanitize(asset($mahdiSlide['image'])) ?>" alt="" width="72" height="31" loading="lazy" decoding="async">
+                            <span><?= sanitize($mahdiSlide['title']) ?></span>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <p class="form-text mt-2 mb-0">مجموع حجم تصویرها کمتر از ۱۵۰ کیلوبایت است؛ برای دیدن بنر زنده به <a href="<?= sanitize(url()) ?>#mahdi-banner" target="_blank" rel="noopener">صفحهٔ اصلی</a> بروید.</p>
+                </div>
+            </section>
+
             <section class="admin-card mb-4" aria-labelledby="admin-interactions-heading">
-                <div class="admin-card-header" id="admin-interactions-heading">تعامل اجتماعی: لایک و نظرات</div>
+                <div class="admin-card-header" id="admin-interactions-heading"><span><i class="bi bi-chat-heart ms-2" aria-hidden="true"></i>تعامل اجتماعی: لایک و نظرات</span></div>
                 <div class="admin-card-body">
                     <input type="hidden" name="interactions_present" value="1">
                     <p class="text-muted small">این تنظیمات روی همهٔ مطالب، کتاب‌ها، درس‌ها و رسانه‌ها اعمال می‌شود. هر نوشتن (لایک/نظر) فقط با حساب کاربریِ واردشده و توکن امنیتی انجام می‌گیرد.</p>
@@ -441,7 +508,7 @@ $sets = array_merge($sets, $formValues);
             </section>
 
             <section class="admin-card mb-4" aria-labelledby="admin-homepage-heading">
-                <div class="admin-card-header" id="admin-homepage-heading">مدیریت صفحهٔ اصلی</div>
+                <div class="admin-card-header" id="admin-homepage-heading"><span><i class="bi bi-house ms-2" aria-hidden="true"></i>مدیریت صفحهٔ اصلی</span></div>
                 <div class="admin-card-body">
                     <?php if (APP_ENV === 'production' && env_value('VIEW_HASH_KEY', '') === ''): ?>
                     <div class="alert alert-warning">ثبت بازدید جدید تا تنظیم VIEW_HASH_KEY در محیط استقرار غیرفعال است؛ آمار قبلی حفظ شده است. پیش از فعال‌سازی، migration شمارهٔ ۰۰۰۳ را اجرا کنید.</div>
@@ -645,7 +712,7 @@ $sets = array_merge($sets, $formValues);
             </section>
 
             <section class="admin-card mb-4" aria-labelledby="admin-rails-heading">
-                <div class="admin-card-header" id="admin-rails-heading">انتهای مطلب: تازه‌ترین‌ها و پربازدیدترین‌ها</div>
+                <div class="admin-card-header" id="admin-rails-heading"><span><i class="bi bi-layout-text-window-reverse ms-2" aria-hidden="true"></i>انتهای مطلب: تازه‌ترین‌ها و پربازدیدترین‌ها</span></div>
                 <div class="admin-card-body">
                     <p class="admin-settings-help">دو فهرست کوچک و افقی که پس از متن هر خبر/مقاله و پیش از فوتر می‌آیند: «تازه‌ترین‌های هم‌نوع» با تاریخ واقعی انتشار و «پربازدیدترین‌های هم‌نوع» با شمارندهٔ واقعی بازدید. اگر مطلب واجد شرایطی نباشد، بخش مربوطه نمایش داده نمی‌شود و هیچ محتوای ساختگی جای آن را نمی‌گیرد.</p>
                     <?php /* نشانگر پنهان: تیک‌های خالی از درخواست ناقص جدا می‌شوند. */ ?>
@@ -678,7 +745,7 @@ $sets = array_merge($sets, $formValues);
             </section>
 
             <section class="admin-card mb-4" aria-labelledby="admin-internal-pages-heading">
-                <div class="admin-card-header" id="admin-internal-pages-heading">مدیریت نمایش صفحات داخلی (موضوعات، آرشیوها و صفحات تکی)</div>
+                <div class="admin-card-header" id="admin-internal-pages-heading"><span><i class="bi bi-files ms-2" aria-hidden="true"></i>مدیریت نمایش صفحات داخلی (موضوعات، آرشیوها و صفحات تکی)</span></div>
                 <div class="admin-card-body">
                     <p class="admin-settings-help">از این بخش می‌توانید نحوه نمایش، ترتیب محتوا، تعداد آیتم‌ها و نمایش یا پنهان‌سازی اجزای کارت را برای هر صفحهٔ داخلی به‌صورت مستقل از صفحهٔ اصلی تنظیم کنید.</p>
                     <input type="hidden" name="internal_pages_present" value="1">
@@ -785,7 +852,7 @@ $sets = array_merge($sets, $formValues);
             </section>
 
             <section class="admin-card mb-4" aria-labelledby="admin-contact-heading">
-                <div class="admin-card-header" id="admin-contact-heading">اطلاعات تماس</div>
+                <div class="admin-card-header" id="admin-contact-heading"><span><i class="bi bi-telephone ms-2" aria-hidden="true"></i>اطلاعات تماس</span></div>
                 <div class="admin-card-body">
                     <div class="mb-3">
                         <label for="setting-address">نشانی</label>
@@ -808,7 +875,7 @@ $sets = array_merge($sets, $formValues);
             </section>
 
             <section class="admin-card" aria-labelledby="admin-social-heading">
-                <div class="admin-card-header" id="admin-social-heading">شبکه‌های اجتماعی</div>
+                <div class="admin-card-header" id="admin-social-heading"><span><i class="bi bi-share ms-2" aria-hidden="true"></i>شبکه‌های اجتماعی</span></div>
                 <div class="admin-card-body">
                     <p class="admin-settings-help">پیوندها باید با <code>https://</code> شروع شوند. موارد خالی در سایت نمایش داده نمی‌شوند.</p>
                     <div class="mb-3">
@@ -830,7 +897,7 @@ $sets = array_merge($sets, $formValues);
         <div class="col-lg-4">
             <aside class="admin-settings-aside">
                 <section class="admin-card mb-4" aria-labelledby="admin-media-heading">
-                    <div class="admin-card-header" id="admin-media-heading">مدیریت رسانه</div>
+                    <div class="admin-card-header" id="admin-media-heading"><span><i class="bi bi-images ms-2" aria-hidden="true"></i>مدیریت رسانه</span></div>
                     <div class="admin-card-body">
                         <p class="admin-settings-help mb-3">دسترسی سریع به کتابخانه رسانه، ویدیوها و صوت‌ها از همین بخش.</p>
                         <div class="d-flex flex-wrap gap-2">
@@ -842,7 +909,7 @@ $sets = array_merge($sets, $formValues);
                     </div>
                 </section>
                 <section class="admin-card mb-4" aria-labelledby="admin-logo-heading">
-                    <div class="admin-card-header" id="admin-logo-heading">نشان سایت</div>
+                    <div class="admin-card-header" id="admin-logo-heading"><span><i class="bi bi-image ms-2" aria-hidden="true"></i>نشان سایت</span></div>
                     <div class="admin-card-body">
                         <?php $logoDisplay = (string)($sets['site_logo'] ?? 'assets/img/logo.png'); ?>
                         <img class="admin-settings-logo" src="<?= sanitize(imgUrl($logoDisplay)) ?>" alt="نشان فعلی سایت" loading="lazy" decoding="async">

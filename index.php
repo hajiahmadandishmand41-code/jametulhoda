@@ -120,10 +120,15 @@ $dropShown = static function (array $rows, string $kind) use (&$shownKeys): arra
 };
 $leadRow = !empty($homeSettings['sections']['feature']) ? jhd_home_feature($homeSettings) : null;
 if ($leadRow) $markShown([$leadRow], $homeKindOf($leadRow));
+// بنر مهدوی «او می‌آید» — پیش از هدر رندر می‌شود تا پرچم بارگذاری CSS/JS
+// در <head> و انتهای <body> دیده شود؛ روشن/خاموش از تنظیمات مدیریت می‌آید.
+require_once __DIR__ . '/includes/mahdi-banner.php';
+$mahdiBannerHtml = jhd_render_mahdi_banner();
 require_once __DIR__ . '/includes/header.php';
 ?>
 <div class="jhd-homepage jhd-homepage--editorial" id="home-content" data-density="<?= sanitize($homeSettings['density']) ?>" data-thumb="<?= sanitize($homeSettings['thumb']) ?>">
 <div class="container jhd-home-titlebar"><h1 class="h3"><?= sanitize($siteName) ?>؛ پایگاه علمی و خبری</h1></div>
+<?php if ($mahdiBannerHtml !== ''): ?><div class="container"><?= $mahdiBannerHtml ?></div><?php endif; ?>
 <?php
 echo jhd_render_home_about_strip();
 echo jhd_render_home_banners('main');

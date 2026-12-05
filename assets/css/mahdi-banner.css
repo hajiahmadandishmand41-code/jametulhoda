@@ -1,0 +1,292 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   mahdi-banner.css — بنر متحرک مهدوی «او می‌آید»
+   فقط در صفحهٔ اصلی و وقتی بنر فعال است بارگذاری می‌شود.
+   سبک: قاب زمردیِ شبانه با لهجهٔ طلایی؛ حرکت‌ها GPU-friendly (opacity/transform)
+   و با prefers-reduced-motion کاملاً آرام می‌شود.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.jhd-mahdi {
+  --mahdi-night: #071f16;
+  --mahdi-gold: #e3c27a;
+  --mahdi-gold-strong: #c9a24f;
+  position: relative;
+  margin-block: clamp(.9rem, 2vw, 1.4rem);
+  border-radius: clamp(16px, 2.4vw, 24px);
+  background: var(--mahdi-night);
+  box-shadow: 0 24px 60px rgba(7, 31, 22, .28), 0 6px 18px rgba(7, 31, 22, .18);
+  overflow: clip;
+  isolation: isolate;
+}
+
+.jhd-mahdi__viewport {
+  position: relative;
+  height: clamp(300px, 34vw, 430px);
+}
+
+/* ─── اسلایدها: fade + آرام‌زوم (Ken Burns) ─── */
+.jhd-mahdi__slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .9s ease, visibility 0s linear .9s;
+}
+.jhd-mahdi__slide.is-active {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .9s ease;
+  z-index: 1;
+}
+.jhd-mahdi__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transform: scale(1.02);
+}
+.jhd-mahdi__slide.is-active .jhd-mahdi__img {
+  animation: mahdi-kenburns 11s ease-out forwards;
+}
+@keyframes mahdi-kenburns {
+  from { transform: scale(1.02); }
+  to   { transform: scale(1.1); }
+}
+
+/* پردهٔ خوانایی: از سمت راست (راست‌چین) تیره، به چپ روشن */
+.jhd-mahdi__veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(270deg, rgba(5, 24, 17, .86) 0%, rgba(5, 24, 17, .62) 34%, rgba(5, 24, 17, .18) 62%, rgba(5, 24, 17, .05) 100%),
+    linear-gradient(0deg, rgba(4, 20, 14, .72) 0%, transparent 34%);
+}
+
+/* ─── متن هر اسلاید ─── */
+.jhd-mahdi__content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: .55rem;
+  padding: clamp(1.1rem, 4vw, 3rem) clamp(1.2rem, 5vw, 3.4rem) clamp(3.4rem, 6vw, 4.2rem);
+  max-width: 46rem;
+  color: #f4efe2;
+}
+.jhd-mahdi__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .3rem .85rem;
+  border: 1px solid rgba(227, 194, 122, .45);
+  border-radius: 999px;
+  background: rgba(7, 31, 22, .5);
+  color: var(--mahdi-gold);
+  font-size: .76rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  backdrop-filter: blur(4px);
+}
+.jhd-mahdi__title {
+  margin: 0;
+  color: #fdf9ee;
+  font-family: var(--jhd-font-body);
+  font-size: clamp(1.9rem, 1.1rem + 3.4vw, 3.3rem);
+  font-weight: 900;
+  line-height: 1.35;
+  text-shadow: 0 3px 24px rgba(4, 20, 14, .65);
+  text-wrap: balance;
+}
+.jhd-mahdi__title--ar {
+  font-family: 'Amiri', var(--jhd-font-display), serif;
+  font-size: clamp(1.45rem, .95rem + 2.4vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.8;
+}
+.jhd-mahdi__rule {
+  width: clamp(64px, 9vw, 110px);
+  height: 3px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--mahdi-gold), rgba(227, 194, 122, .12));
+  box-shadow: 0 1px 10px rgba(227, 194, 122, .45);
+}
+.jhd-mahdi__sub {
+  margin: 0;
+  max-width: 34rem;
+  color: rgba(240, 234, 218, .92);
+  font-size: clamp(.85rem, .78rem + .35vw, 1rem);
+  line-height: 2;
+  text-shadow: 0 2px 14px rgba(4, 20, 14, .6);
+}
+
+/* ورود پلکانی متن هنگام فعال‌شدن اسلاید */
+.jhd-mahdi__slide .jhd-mahdi__kicker,
+.jhd-mahdi__slide .jhd-mahdi__title,
+.jhd-mahdi__slide .jhd-mahdi__rule,
+.jhd-mahdi__slide .jhd-mahdi__sub {
+  opacity: 0;
+  transform: translateY(14px);
+}
+.jhd-mahdi__slide.is-active .jhd-mahdi__kicker,
+.jhd-mahdi__slide.is-active .jhd-mahdi__title,
+.jhd-mahdi__slide.is-active .jhd-mahdi__rule,
+.jhd-mahdi__slide.is-active .jhd-mahdi__sub {
+  animation: mahdi-rise .8s cubic-bezier(.2, .7, .25, 1) forwards;
+}
+.jhd-mahdi__slide.is-active .jhd-mahdi__title { animation-delay: .18s; }
+.jhd-mahdi__slide.is-active .jhd-mahdi__rule  { animation-delay: .34s; }
+.jhd-mahdi__slide.is-active .jhd-mahdi__sub   { animation-delay: .46s; }
+@keyframes mahdi-rise {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ─── ذرات نور: یک عنصر، شش نقطهٔ شناور (بدون هزینهٔ DOM اضافه) ─── */
+.jhd-mahdi__glow {
+  position: absolute;
+  inset-inline-start: 12%;
+  inset-block-end: 18%;
+  z-index: 2;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(233, 205, 138, .9);
+  box-shadow:
+    9vw -4vh 0 -1px rgba(233, 205, 138, .65),
+    22vw -12vh 0 0 rgba(240, 219, 165, .5),
+    37vw -3vh 0 -1px rgba(233, 205, 138, .7),
+    55vw -16vh 0 -2px rgba(240, 219, 165, .55),
+    70vw -7vh 0 -1px rgba(233, 205, 138, .6),
+    82vw -14vh 0 -2px rgba(240, 219, 165, .5);
+  filter: blur(.4px);
+  animation: mahdi-float 9s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+@keyframes mahdi-float {
+  from { transform: translateY(0); opacity: .55; }
+  50%  { opacity: .95; }
+  to   { transform: translateY(-14px); opacity: .6; }
+}
+
+/* ─── نوار کنترل: فلش‌ها، نقطه‌های پیشرفت و شمارنده ─── */
+.jhd-mahdi__controls {
+  position: absolute;
+  inset-inline: clamp(.9rem, 3vw, 2rem);
+  inset-block-end: clamp(.7rem, 1.8vw, 1.1rem);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+}
+.jhd-mahdi__arrow {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(227, 194, 122, .4);
+  border-radius: 50%;
+  background: rgba(7, 31, 22, .55);
+  color: #f0e8d2;
+  font-size: .95rem;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  transition: background .2s ease, border-color .2s ease, transform .2s ease;
+}
+.jhd-mahdi__arrow:hover {
+  background: rgba(201, 162, 79, .32);
+  border-color: var(--mahdi-gold);
+  transform: translateY(-1px);
+}
+.jhd-mahdi__dots {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+}
+.jhd-mahdi__dot {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 1px solid rgba(227, 194, 122, .55);
+  border-radius: 999px;
+  background: rgba(240, 232, 210, .18);
+  cursor: pointer;
+  overflow: hidden;
+  transition: width .35s ease, background .25s ease, border-color .25s ease;
+}
+.jhd-mahdi__dot.is-active {
+  width: 44px;
+  background: rgba(7, 31, 22, .55);
+  border-color: var(--mahdi-gold);
+}
+.jhd-mahdi__dot-fill {
+  position: absolute;
+  inset: 1px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--mahdi-gold-strong), var(--mahdi-gold));
+  transform: scaleX(0);
+  transform-origin: right center;
+}
+.jhd-mahdi__dot.is-active .jhd-mahdi__dot-fill {
+  animation: mahdi-progress var(--jhd-mahdi-interval, 7s) linear forwards;
+}
+.jhd-mahdi.is-paused .jhd-mahdi__dot.is-active .jhd-mahdi__dot-fill {
+  animation-play-state: paused;
+}
+@keyframes mahdi-progress {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+.jhd-mahdi__count {
+  margin-inline-start: auto;
+  color: rgba(240, 232, 210, .85);
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.jhd-mahdi__count b { color: var(--mahdi-gold); font-weight: 800; }
+
+/* فوکوس نمایان برای دسترس‌پذیری */
+.jhd-mahdi__arrow:focus-visible,
+.jhd-mahdi__dot:focus-visible {
+  outline: 3px solid rgba(227, 194, 122, .8);
+  outline-offset: 2px;
+}
+
+/* ─── موبایل: قاب بلندتر، متن جمع‌وجورتر ─── */
+@media (max-width: 767.98px) {
+  .jhd-mahdi__viewport { height: clamp(320px, 88vw, 400px); }
+  .jhd-mahdi__img { object-position: 38% center; }
+  .jhd-mahdi__veil {
+    background:
+      linear-gradient(0deg, rgba(4, 20, 14, .88) 8%, rgba(5, 24, 17, .55) 46%, rgba(5, 24, 17, .22) 100%);
+  }
+  .jhd-mahdi__content {
+    justify-content: flex-end;
+    padding-bottom: 4.3rem;
+    max-width: none;
+  }
+  .jhd-mahdi__sub { line-height: 1.9; }
+  .jhd-mahdi__arrow { width: 34px; height: 34px; }
+}
+
+/* ─── کاهش حرکت: بدون زوم/شناوری/پیشرفت متحرک؛ تعویض ساده ─── */
+@media (prefers-reduced-motion: reduce) {
+  .jhd-mahdi__slide,
+  .jhd-mahdi__slide.is-active { transition: opacity .2s ease; }
+  .jhd-mahdi__slide.is-active .jhd-mahdi__img { animation: none; transform: none; }
+  .jhd-mahdi__glow { animation: none; }
+  .jhd-mahdi__slide .jhd-mahdi__kicker,
+  .jhd-mahdi__slide .jhd-mahdi__title,
+  .jhd-mahdi__slide .jhd-mahdi__rule,
+  .jhd-mahdi__slide .jhd-mahdi__sub { opacity: 1; transform: none; }
+  .jhd-mahdi__slide.is-active .jhd-mahdi__kicker,
+  .jhd-mahdi__slide.is-active .jhd-mahdi__title,
+  .jhd-mahdi__slide.is-active .jhd-mahdi__rule,
+  .jhd-mahdi__slide.is-active .jhd-mahdi__sub { animation: none; }
+  .jhd-mahdi__dot.is-active .jhd-mahdi__dot-fill { animation: none; transform: scaleX(1); }
+}
