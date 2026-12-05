@@ -75,7 +75,15 @@ try {
             'ok' => true,
             'path' => $key,
             'token' => (string)$signed['token'],
-            'tus_endpoint' => supabaseTusEndpoint(),
+            // A TUS route that cannot be resolved must not reject the whole
+            // file: the signed PUT below is a complete upload path on its own.
+            'tus_endpoint' => (static function (): string {
+                try {
+                    return supabaseTusEndpoint();
+                } catch (Throwable) {
+                    return '';
+                }
+            })(),
             // Direct signed PUT fallback: when the resumable route is not
             // reachable the browser can still hand the file to Storage in one
             // request, straight from the browser to Storage — never through

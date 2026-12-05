@@ -204,7 +204,16 @@ function supabaseTusEndpoint(): string {
     if (preg_match('/^([A-Za-z0-9-]+)\\.supabase\\.co$/i', $host, $m)) {
         return supabaseTusUploadEndpoint('https://' . $m[1] . '.storage.supabase.co/storage/v1/upload/resumable');
     }
-    throw new RuntimeException('برای این Supabase URL، SUPABASE_TUS_ENDPOINT باید تنظیم شود.');
+    /*
+     * A self-hosted Supabase (or a project served through its own domain, e.g.
+     * a custom API domain or a local storage simulator) keeps the same REST
+     * origin for the resumable route: <origin>/storage/v1/upload/resumable.
+     * Returning that instead of throwing keeps the *whole* upload flow alive —
+     * previously this exception escaped /admin/storage/direct and was reported
+     * to the editor as the opaque «خطای غیرمنتظره در Storage مستقیم», even
+     * though signing, the signed PUT and finalize were all reachable.
+     */
+    return supabaseTusUploadEndpoint($api . '/upload/resumable');
 }
 
 /** Authenticated server-to-Supabase Storage REST request; the service key never reaches the browser. */
@@ -288,22 +297,74 @@ function supabaseSignedUploadUrl(string $signed): string {
     return str_starts_with($signed, $expected) ? $signed : '';
 }
 
+/**
+ * Translate a Storage HTTP failure into the action the operator must take.
+ * Supabase reports quota exhaustion, a full bucket, an oversized object and a
+ * paused project with different codes; without this the editor only sees
+ * «آپلود انجام نشد» and nobody knows which limit was hit.
+ */
+function storageHttpFailureHint(int $status, string $body): string {
+    $lower = strtolower($body);
+    if ($status === 413 || str_contains($lower, 'maximum allowed size') || str_contains($lower, 'too large')) {
+        return 'حجم فایل از سقف مجاز Storage بیشتر است؛ اندازه را کاهش دهید یا سقف پروژه را افزایش دهید.';
+    }
+    if (str_contains($lower, 'quota') || str_contains($lower, 'exceeded') || str_contains($lower, 'storage limit')) {
+        return 'سهمیهٔ فضای Storage پر شده است؛ در داشبورد Supabase سهمیهٔ پروژه را بررسی کنید.';
+    }
+    if ($status === 401 || $status === 403) {
+        return 'کلید دسترسی Storage پذیرفته نشد؛ SUPABASE_SERVICE_ROLE_KEY و سیاست‌های bucket را بررسی کنید.';
+    }
+    if ($status === 402) {
+        return 'پروژهٔ Supabase در وضعیت محدود/نیازمند پرداخت است؛ وضعیت پروژه را بررسی کنید.';
+    }
+    if ($status === 404) {
+        return 'bucket یا مسیر Storage پیدا نشد؛ نام SUPABASE_STORAGE_BUCKET را بررسی کنید.';
+    }
+    if ($status >= 500) {
+        return 'Storage موقتاً در دسترس نیست؛ کمی بعد دوباره تلاش کنید. اگر ادامه داشت وضعیت پروژهٔ Supabase را بررسی کنید.';
+    }
+    return '';
+}
+
 function supabaseStorageUploadObject(string $key, string $filePath, string $mime): bool {
     $safe = storageKey($key);
     if ($safe === '' || !is_file($filePath)) return false;
     $payload = @file_get_contents($filePath);
     if ($payload === false) return false;
-    [$status, , $error] = supabaseStorageRequest(
-        'POST',
-        'object/' . rawurlencode(supabaseStorageBucket()) . '/' . implode('/', array_map('rawurlencode', explode('/', $safe))),
-        ['Content-Type'=>$mime, 'x-upsert'=>'false', 'Cache-Control'=>'public, max-age=31536000, immutable'],
-        $payload
-    );
+    $path = 'object/' . rawurlencode(supabaseStorageBucket()) . '/' . implode('/', array_map('rawurlencode', explode('/', $safe)));
+    $status = 0;
+    $error = '';
+    $body = '';
+    // A server-side upload of a small/medium file is one request; a transient
+    // 5xx, a timeout or a dropped connection must not destroy the editor's work.
+    // Retry only transport and 5xx failures: 4xx answers (auth, size, MIME) are
+    // permanent and would fail again the same way.
+    foreach ([0, 300000, 900000] as $delay) {
+        if ($delay > 0) usleep($delay);
+        [$status, $body, $error] = supabaseStorageRequest(
+            'POST',
+            $path,
+            ['Content-Type'=>$mime, 'x-upsert'=>'false', 'Cache-Control'=>'public, max-age=31536000, immutable'],
+            $payload
+        );
+        if ($status >= 200 && $status < 300) break;
+        if ($status > 0 && $status < 500) break;
+    }
     if ($status < 200 || $status >= 300) {
-        error_log('Supabase Storage upload failed with HTTP '.$status.($error!==''?' '.$error:''));
+        $reason = 'HTTP ' . $status . ($error !== '' ? ' ' . $error : '');
+        $advice = storageHttpFailureHint($status, (string)$body);
+        if ($advice !== '') $reason .= ' — ' . $advice;
+        $detail = trim(mb_substr((string)$body, 0, 300));
+        if ($detail !== '') $reason .= ' — ' . $detail;
+        error_log('Supabase Storage upload failed for ' . $safe . ': ' . $reason);
+        // Surface the real cause on /admin/diagnostics and in the editor message.
+        $log =& storageFailureLog();
+        $log[] = 'آپلود فایل به Storage انجام نشد (' . $reason . ')';
         return false;
     }
-    $info = supabaseStorageObjectInfo($safe);
+    // Storage metadata can lag a successful PUT; reuse the bounded retry the
+    // direct-upload finalize endpoint already uses instead of a single read.
+    $info = supabaseStorageObjectInfoWithRetry($safe);
     return !empty($info['ok']) && (int)$info['size'] === filesize($filePath);
 }
 
@@ -379,32 +440,43 @@ function adoptDirectUpload(string $stagingReference, string $kind, string $folde
     if ($staging === '' || !str_starts_with($staging, 'staging/') || !in_array($kind, ['image','audio','video','pdf','word','file'], true)) return '';
     if (!storageFolderIsAllowed($folder)) return '';
     $claim = $_SESSION['direct_uploads'][$staging] ?? null;
-    if (!is_array($claim) || ($claim['expires'] ?? 0) < time()
-        || empty($claim['verified']) || ($claim['kind'] ?? '') !== $kind) return '';
+    if (!is_array($claim)) return storeDiagnostic('ادعای آپلود مستقیم برای فایل «' . $staging . '» در این نشست پیدا نشد؛ فایل را دوباره بارگذاری کنید.');
+    if (($claim['expires'] ?? 0) < time()) return storeDiagnostic('مهلت آپلود مستقیم این فایل به پایان رسیده؛ فایل را دوباره بارگذاری کنید.');
+    if (empty($claim['verified'])) return storeDiagnostic('انتقال فایل به Storage هنوز تأیید نشده بود؛ فایل را دوباره بارگذاری کنید.');
+    if (($claim['kind'] ?? '') !== $kind) return storeDiagnostic('نوع فایل تأییدشده با فیلد پیوست سازگار نیست.');
     // Retrying an adoption within the same session reuses the verified object.
     if (!empty($claim['adopted'])) {
         $existing = (string)$claim['adopted'];
         $info = supabaseStorageObjectInfo($existing);
-        if (empty($info['ok']) || (int)$info['size'] !== (int)$claim['size']) return '';
+        if (empty($info['ok'])) return storeDiagnostic('فایل تأییدشدهٔ قبلی در Storage خوانده نشد.');
+        if ((int)$info['size'] !== (int)$claim['size']) return storeDiagnostic('حجم فایل تأییدشده با فایل اصلی برابر نیست.');
         $existingUrl = storageUrl($existing);
         $displayName = $originalName !== '' ? $originalName : (string)($claim['name'] ?? basename($existing));
         return $kind === 'file' ? storageDownloadUrl($existing, $displayName) : $existingUrl;
     }
-    $pending = getDB()->prepare('SELECT 1 FROM pending_uploads WHERE reference=? LIMIT 1');
-    $pending->execute([storageUrl($staging)]);
-    $pendingExists = (bool)$pending->fetchColumn(); $pending->closeCursor();
-    if (!$pendingExists) return '';
+    // A pure ownership/refusal path must never explode: when the journal cannot
+    // be read, refuse with a reason instead of leaking a database exception out
+    // of a content save (and instead of pretending the claim is valid).
+    try {
+        $pending = getDB()->prepare('SELECT 1 FROM pending_uploads WHERE reference=? LIMIT 1');
+        $pending->execute([storageUrl($staging)]);
+        $pendingExists = (bool)$pending->fetchColumn(); $pending->closeCursor();
+    } catch (Throwable $e) {
+        return storeDiagnostic('خواندن صف آپلود (pending_uploads) انجام نشد: ' . $e->getMessage());
+    }
+    if (!$pendingExists) return storeDiagnostic('مسیر فایل در صف آپلود (pending_uploads) ثبت نشده است.');
 
     $info = supabaseStorageObjectInfo($staging);
-    if (empty($info['ok']) || (int)$info['size'] !== (int)$claim['size']) return '';
+    if (empty($info['ok'])) return storeDiagnostic('فایل آپلودشده در Storage پیدا نشد؛ انتقال ناتمام مانده است.');
+    if ((int)$info['size'] !== (int)$claim['size']) return storeDiagnostic('حجم فایل در Storage با حجم اصلی برابر نیست؛ انتقال ناتمام مانده است.');
 
     $descriptor = storageDirectUploadDescriptor($staging);
-    if (($descriptor['kind'] ?? '') !== $kind) return '';
+    if (($descriptor['kind'] ?? '') !== $kind) return storeDiagnostic('پسوند فایل با نوع اعلام‌شده سازگار نیست.');
     $ext = (string)$descriptor['extension'];
     $mime = (string)($info['mime'] ?? '');
     if ($kind === 'file') {
         // Unknown formats must remain inert downloads, never browser-rendered HTML/SVG.
-        if ($mime !== 'application/octet-stream') return '';
+        if ($mime !== 'application/octet-stream') return storeDiagnostic('نوع فایل ناشناخته به‌صورت فایل امن پذیرفته نمی‌شود (mime: ' . $mime . ').');
     } else {
         $mimeAllowed = [
             'image'=>['image/jpeg','image/png','image/gif','image/webp','image/avif'],
@@ -413,7 +485,9 @@ function adoptDirectUpload(string $stagingReference, string $kind, string $folde
             'pdf'=>['application/pdf'],
             'word'=>['application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
         ];
-        if ($mime === '' || !in_array($mime, $mimeAllowed[$kind], true)) return '';
+        if ($mime === '' || !in_array($mime, $mimeAllowed[$kind], true)) {
+            return storeDiagnostic('نوع MIME فایل (' . ($mime === '' ? 'نامشخص' : $mime) . ') برای این نوع پیوست مجاز نیست.');
+        }
     }
 
     $finalKey = $folder . '/' . bin2hex(random_bytes(20)) . '.' . $ext;
@@ -424,10 +498,12 @@ function adoptDirectUpload(string $stagingReference, string $kind, string $folde
     // Never move bytes first and discover afterwards that journalling failed.
     try {
         uploadJournalDB()->prepare("INSERT INTO pending_uploads (reference,not_before) VALUES (?,NOW()+INTERVAL '24 hours') ON CONFLICT DO NOTHING")->execute([$url]);
-    } catch (Throwable) { return ''; }
-    if (!supabaseStorageMoveObject($staging, $finalKey)) return '';
+    } catch (Throwable $e) { return storeDiagnostic('ثبت مسیر نهایی در پایگاه داده انجام نشد: ' . $e->getMessage()); }
+    if (!supabaseStorageMoveObject($staging, $finalKey)) return storeDiagnostic('انتقال فایل به پوشهٔ نهایی در Storage انجام نشد.');
     $destination = supabaseStorageObjectInfo($finalKey);
-    if (empty($destination['ok']) || (int)$destination['size'] !== (int)$claim['size'] || !storageUrlIsPublic($url)) return '';
+    if (empty($destination['ok'])) return storeDiagnostic('فایل پس از انتقال به پوشهٔ نهایی در Storage دیده نشد.');
+    if ((int)$destination['size'] !== (int)$claim['size']) return storeDiagnostic('حجم فایل پس از انتقال با حجم اصلی برابر نیست.');
+    if (!storageUrlIsPublic($url)) return storeDiagnostic('نشانی عمومی فایل ساخته نشد (UPLOAD_BASE_URL را بررسی کنید).');
     try {
         getDB()->prepare('INSERT INTO stored_files (file_key,url,mime,size) VALUES (?,?,?,?)')->execute([$finalKey,$storedUrl,$mime,(int)$info['size']]);
         getDB()->prepare('DELETE FROM pending_uploads WHERE reference=?')->execute([storageUrl($staging)]);
@@ -439,7 +515,7 @@ function adoptDirectUpload(string $stagingReference, string $kind, string $folde
     } catch (Throwable $e) {
         // The final object is now unreferenced; queue it for the ordinary storage GC.
         try { getDB()->prepare('INSERT INTO storage_deletions (reference) VALUES (?) ON CONFLICT DO NOTHING')->execute([$url]); } catch (Throwable) {}
-        return '';
+        return storeDiagnostic('ثبت متادیتای فایل در پایگاه داده انجام نشد: ' . $e->getMessage());
     }
 }
 
@@ -744,10 +820,25 @@ function storageConfigurationStatus(): array {
     $onVercel = env_value('VERCEL') !== '';
     $bodyCap = $onVercel ? '4.5MB (سقف غیرقابل تغییر پلتفرم Vercel)' : ini_get('post_max_size');
     $credentials = blobCredentials();
+    /*
+     * Non-blocking notes. They never disable uploads, but they explain a
+     * degraded path an editor would otherwise experience as a random failure.
+     * `ok` stays true so a working signed PUT is not reported as broken.
+     */
+    $warnings = [];
+    if ($driver === 'supabase') {
+        $configuredTus = trim(env_value('SUPABASE_TUS_ENDPOINT'));
+        $tusHost = (string)parse_url(supabaseStorageApiBase(), PHP_URL_HOST);
+        if ($configuredTus === '' && preg_match('/^[A-Za-z0-9-]+\\.supabase\\.co$/i', $tusHost) !== 1) {
+            $warnings[] = 'مسیر resumable (TUS) از روی SUPABASE_URL قابل استنتاج نیست؛ SUPABASE_TUS_ENDPOINT را تنظیم کنید تا آپلودهای بزرگ پس از قطع اتصال ادامه پیدا کنند (آپلود امضاشدهٔ یک‌مرحله‌ای فعلاً کار می‌کند).';
+        }
+    }
+
     return [
         'driver' => $driver,
         'ok' => $problems === [],
         'problems' => $problems,
+        'warnings' => $warnings,
         'limits' => [
             'public_base_url' => $driver === 'supabase' ? supabaseStoragePublicBaseUrl() : UPLOAD_BASE_URL,
             'upload_max_filesize' => (string)ini_get('upload_max_filesize'),
@@ -785,11 +876,27 @@ function storageFailureHint(): string {
     $status = storageConfigurationStatus();
     $log =& storageFailureLog();
     $reasons = [];
-    if (!$status['ok']) $reasons = array_slice($status['problems'], 0, 2);
+    // The specific refusal is the most actionable line, so it is listed first
+    // and can never be truncated in favour of a generic configuration problem.
     if ($log) $reasons[] = (string)end($log);
+    if (!$status['ok']) $reasons = array_merge($reasons, array_slice($status['problems'], 0, $log ? 1 : 2));
     $reasons = array_slice(array_values(array_filter(array_unique($reasons))), 0, 2);
     if (!$reasons) return '';
     return ' دلیل ذخیره‌نشدن فایل: ' . implode(' | ', $reasons);
+}
+
+/**
+ * Record why a stored file was refused *and* return the empty string, so every
+ * `return ''` inside the adopt/validate pipeline stays a single, self-explaining
+ * statement. Without this the editor only saw «قابل ثبت نبود» and neither the
+ * admin page nor the diagnostics screen could name the failing step.
+ */
+function storeDiagnostic(string $reason): string {
+    if ($reason !== '') {
+        $log =& storageFailureLog();
+        if (!in_array($reason, $log, true)) $log[] = $reason;
+    }
+    return '';
 }
 
 /** Request-scoped record of storage failures, so editors see the real cause. */

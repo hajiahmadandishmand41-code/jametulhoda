@@ -8,6 +8,9 @@
   var DIRECT_THRESHOLD = 3.5 * 1024 * 1024;
   var CHUNK_SIZE = 6 * 1024 * 1024;
   var verifiedFiles = new WeakMap();
+  // The signed staging grant per File object, so a confirmed transfer can be
+  // recovered even when the verification request itself failed.
+  var pendingGrants = new WeakMap();
   var csrfSelector = 'input[type="hidden"][name="csrf_token"], input[type="hidden"][name="_token"]';
 
   function csrfValue(formData) {
@@ -254,6 +257,9 @@
       }
     }
     if (offset !== file.size) throw new Error('آپلود فایل در Storage کامل نشد.');
+    // Bytes are fully in Storage; finalization may still fail, but the file
+    // itself is safe and must not be discarded by a later error.
+    grant.delivered = true;
   }
 
   /**
@@ -527,10 +533,39 @@
       var old=verifiedFiles.get(entry.file);
       if(old){paths[index]=old;tracker.done(index);return old;}
       var grant=await sign(entry.file,kindForInput(entry.input,entry.file),csrf);
+      pendingGrants.set(entry.file,grant);
       var recoveredPath=await uploadAndFinalize(entry.file,grant,status,function(loaded){tracker.progress(index,loaded);},csrf,false);
       tracker.setState(index,'در حال تأیید فایل در Storage');
       var path=recoveredPath||await finalizeUpload(grant,entry.file.size,csrf,false);
       verifiedFiles.set(entry.file,path);paths[index]=path;tracker.done(index);return path;
+    }
+    /* The staging path whose bytes are fully in Storage, if any. */
+    function deliveredPath(entry,index){
+      if(paths[index])return paths[index];
+      var grant=pendingGrants.get(entry.file);
+      return grant&&grant.delivered&&grant.path?grant.path:'';
+    }
+    /*
+     * A file whose bytes already reached Storage must never be thrown away just
+     * because a later verification request failed in transit (a dropped
+     * connection, a timeout, a temporary 5xx). The reference is kept so saving
+     * retries the server side instead of losing a completed upload.
+     *
+     * A *deliberate* rejection is different: when the finalize endpoint answers
+     * that Storage refused the object (quota, policy, MIME, size) or the session
+     * no longer owns it, the upload really is unusable and must stay unverified.
+     */
+    function recoverableDelivery(error){
+      var code=Number(error&&error.status||0);
+      return code===0||code>=500||code===408||code===429;
+    }
+    function keepDelivered(entry,index,error){
+      if(!recoverableDelivery(error))return false;
+      var path=deliveredPath(entry,index);
+      if(!path)return false;
+      paths[index]=path;verifiedFiles.set(entry.file,path);
+      addHidden(form,entry.input.name.replace(/\[\]$/,''),path);
+      return true;
     }
     (async function(){
       var cursor=0,workers=Math.min(3,selected.entries.length);
@@ -539,6 +574,7 @@
           var index=cursor++,entry=selected.entries[index];
           try{await uploadEntry(entry,index);}
           catch(error){
+            if(keepDelivered(entry,index,error)){tracker.done(index);continue;}
             failureCount++;
             var message=error instanceof TypeError?'ارتباط شبکه یا CORS قطع شد.':(error&&error.message?error.message:'آپلود این فایل ناموفق بود.');
             tracker.fail(index,message,async function(){await uploadEntry(entry,index);failureCount=Math.max(0,failureCount-1);

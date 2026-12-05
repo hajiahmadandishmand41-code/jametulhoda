@@ -266,7 +266,13 @@ function handleDirectMediaUploads(string $refType, int $refId, array $paths, str
             continue;
         }
         $url = adoptDirectUpload($path, $claimedKind, $folder);
-        if ($url === '') { $result['errors'][]='یکی از فایل‌های مستقیم در Storage قابل ثبت نبود.'; continue; }
+        if ($url === '') {
+            // Name the file and the exact refused step; a bare «قابل ثبت نبود»
+            // left editors (and support) with nothing to act on.
+            $label = is_array($claim) && (string)($claim['name'] ?? '') !== '' ? (string)$claim['name'] : basename($path);
+            $result['errors'][] = 'فایل «' . $label . '» از آپلود مستقیم ثبت نشد.' . storageFailureHint();
+            continue;
+        }
         $title = basename(parse_url($url, PHP_URL_PATH) ?: $url);
         try {
             $stmt = getDB()->prepare('INSERT INTO media_files (ref_type,ref_id,kind,file_path,title,sort_order,created_at)

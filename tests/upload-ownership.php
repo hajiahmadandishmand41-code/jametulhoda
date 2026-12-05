@@ -33,4 +33,21 @@ contract(adoptDirectUpload($path,'video','posts')==='','unfinished upload reject
 $_SESSION['direct_uploads'][$path]['verified']=true;
 contract(adoptDirectUpload($path,'image','posts')==='','media kind cannot be changed after signing');
 contract(storageKey('staging/../../secret.mp4')==='','traversal rejected');
+// A refusal must explain itself: the editor-facing hint names the failing step
+// instead of reporting only «قابل ثبت نبود» with no way to act on it.
+$_SESSION['direct_uploads'][$path]=['size'=>100,'kind'=>'video','expires'=>time()+60,'verified'=>false];
+contract(adoptDirectUpload($path,'video','posts')==='','unverified claim still rejected');
+$log=storageFailureLog();
+contract($log!==[] && str_contains(implode(' | ',$log),'تأیید نشده'),'the refusal names the unverified transfer');
+contract(str_contains(storageFailureHint(),'دلیل ذخیره‌نشدن فایل'),'the editor hint surfaces the recorded reason');
+$_SESSION['direct_uploads'][$path]=['size'=>100,'kind'=>'video','expires'=>time()+60,'verified'=>true];
+contract(adoptDirectUpload($path,'video','posts')==='','a claim without a pending journal row is rejected');
+$log=storageFailureLog();
+contract($log!==[] && str_contains(implode(' | ',$log),'pending_uploads'),'the refusal names the missing journal row');
+unset($_SESSION['direct_uploads'][$path]);
+contract(adoptDirectUpload($path,'video','posts')==='','a path outside the session is rejected');
+$log=storageFailureLog();
+contract($log!==[] && str_contains(implode(' | ',$log),'پیدا نشد'),'an unknown session claim is explained');
+$before=count(storageFailureLog());
+contract(storeDiagnostic('')==='' && count(storageFailureLog())===$before,'an empty diagnostic records nothing');
 echo "$checks upload ownership contracts passed; no live Supabase verification.\n";
