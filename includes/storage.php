@@ -423,9 +423,16 @@ function adoptDirectUpload(string $stagingReference, string $kind, string $folde
         $displayName = $originalName !== '' ? $originalName : (string)($claim['name'] ?? basename($existing));
         return $kind === 'file' ? storageDownloadUrl($existing, $displayName) : $existingUrl;
     }
-    $pending = getDB()->prepare('SELECT 1 FROM pending_uploads WHERE reference=? LIMIT 1');
-    $pending->execute([storageUrl($staging)]);
-    $pendingExists = (bool)$pending->fetchColumn(); $pending->closeCursor();
+    // A pure ownership/refusal path must never explode: when the journal cannot
+    // be read, refuse with a reason instead of leaking a database exception out
+    // of a content save (and instead of pretending the claim is valid).
+    try {
+        $pending = getDB()->prepare('SELECT 1 FROM pending_uploads WHERE reference=? LIMIT 1');
+        $pending->execute([storageUrl($staging)]);
+        $pendingExists = (bool)$pending->fetchColumn(); $pending->closeCursor();
+    } catch (Throwable $e) {
+        return storeDiagnostic('خواندن صف آپلود (pending_uploads) انجام نشد: ' . $e->getMessage());
+    }
     if (!$pendingExists) return storeDiagnostic('مسیر فایل در صف آپلود (pending_uploads) ثبت نشده است.');
 
     $info = supabaseStorageObjectInfo($staging);
