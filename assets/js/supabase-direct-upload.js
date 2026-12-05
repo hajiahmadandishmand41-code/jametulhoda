@@ -22,7 +22,8 @@
       if (found) return found;
     }
     var input = document.querySelector(csrfSelector);
-    return input && input.value ? input.value : '';
+    if (input && input.value) return input.value;
+    return csrfCache || '';
   }
 
   function kindForInput(input, file) {
@@ -54,6 +55,37 @@
     return String(path || '').replace(/^\/+/, '');
   }
 
+  /*
+   * Persist a refreshed CSRF token everywhere it is read from, so a rotation in
+   * another tab (or a session refreshed during an upload) does not make the
+   * next file fail. Without this a parallel batch could die half way.
+   */
+  function rememberCsrf(token) {
+    if (!token || typeof token !== 'string') return;
+    document.querySelectorAll(csrfSelector).forEach(function (input) { input.value = token; });
+    csrfCache = token;
+  }
+  var csrfCache = '';
+
+  /** True when the server answered "your token rotated, retry with this one". */
+  function rotatedCsrf(response, data) {
+    return !!data && data.retry === true && typeof data.csrf_token === 'string' && data.csrf_token !== '';
+  }
+
+  /*
+   * Parallel uploads still upload their bytes in parallel, but they ask the
+   * server for a grant one at a time. A grant request reads and writes the
+   * session row, so a burst of them from one browser queues on that row anyway
+   * — serialising here makes the wait predictable instead of letting requests
+   * pile up, time out and look like random failures.
+   */
+  var grantQueue = Promise.resolve();
+  function serialisedGrant(task) {
+    var run = grantQueue.then(task, task);
+    grantQueue = run.catch(function () {});
+    return run;
+  }
+
   async function sign(file, kind, csrf) {
     var body = new URLSearchParams();
     body.set('action', 'sign');
@@ -63,13 +95,26 @@
     body.set('size', String(file.size));
     body.set('mime', file.type || 'application/octet-stream');
     body.set('kind', kind);
-    var r = await fetch('/admin/storage/direct', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'},
-      body: body.toString()
-    });
-    var data = await r.json().catch(function(){ return {}; });
+    var send = function (payload) {
+      return fetch('/admin/storage/direct', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'},
+        body: payload
+      }).then(function (response) {
+        return response.json().catch(function(){ return {}; }).then(function (data) {
+          return {response: response, data: data};
+        });
+      });
+    };
+    var attempt = await serialisedGrant(function () { return send(body.toString()); });
+    if (rotatedCsrf(attempt.response, attempt.data)) {
+      // The session issued a new token: adopt it and retry this file silently.
+      rememberCsrf(attempt.data.csrf_token);
+      body.set('csrf_token', attempt.data.csrf_token);
+      attempt = await serialisedGrant(function () { return send(body.toString()); });
+    }
+    var r = attempt.response, data = attempt.data;
     if (!r.ok || !data.ok) throw new Error(data.error || 'دریافت مجوز آپلود مستقیم ناموفق بود.');
     if (!data.token || !data.path || !data.bucket) {
       throw new Error('مجوز Storage ناقص است؛ فایل ارسال نشد.');
@@ -136,23 +181,40 @@
     if(status)setStatusMessage(status,'ارسال بایت‌های «'+file.name+'» پایان یافت؛ در حال تأیید Storage…');
   }
 
-  /** Turn a Storage answer into a message an editor can act on. */
+  /**
+   * Turn a Storage answer into one short Persian sentence an editor can act on.
+   * Raw English JSON ("Payload too large", "new row violates row-level security
+   * policy") is not useful in the upload panel, so the common causes are named
+   * and everything else keeps a short technical tail after a plain explanation.
+   */
   function storageErrorMessage(status, body) {
     var text = String(body || '');
-    if (/invalid compact jws/i.test(text)) {
-      return 'Storage توکن آپلود امضاشده را نپذیرفت (Invalid Compact JWS). تنظیمات Supabase پروژه را بررسی کنید.';
-    }
-    if (status === 0) return '';
-    if (!text) return '';
+    var raw = '';
     try {
       var parsed = JSON.parse(text);
-      if (parsed && (parsed.message || parsed.error)) {
-        return String(parsed.message || parsed.error);
-      }
-    } catch (_) {
-      /* not JSON — show the raw text */
+      if (parsed && (parsed.message || parsed.error)) raw = String(parsed.message || parsed.error);
+    } catch (_) { raw = text.length > 300 ? text.slice(0, 300) : text; }
+    var haystack = (raw + ' ' + text).toLowerCase();
+    if (/invalid compact jws/.test(haystack)) {
+      return 'کلید Storage پذیرفته نشد؛ تنظیمات Supabase پروژه را بررسی کنید.';
     }
-    return text.length > 300 ? text.slice(0, 300) : text;
+    if (status === 413 || /exceeded the maximum allowed size|payload too large|too large|entity too large/.test(haystack)) {
+      return 'حجم فایل از سقف مجاز Storage بیشتر است؛ فایل کوچک‌تری انتخاب کنید.';
+    }
+    if (/quota|storage limit|exceeded/.test(haystack) && /quota|limit/.test(haystack)) {
+      return 'سهمیهٔ فضای Storage پر شده است؛ سهمیهٔ پروژهٔ Supabase را بررسی کنید.';
+    }
+    if (status === 401 || status === 403 || /row-level security|not authorized|invalid.*key/.test(haystack)) {
+      return 'دسترسی Storage رد شد؛ کلید سرویس یا سیاست‌های bucket را بررسی کنید.';
+    }
+    if (status === 402) return 'پروژهٔ Supabase در وضعیت محدود است؛ وضعیت پروژه را بررسی کنید.';
+    if (status === 404 || /bucket.*not found/.test(haystack)) {
+      return 'مقصد Storage پیدا نشد؛ نام bucket را بررسی کنید.';
+    }
+    if (status === 0) return 'ارتباط با Storage برقرار نشد؛ اتصال اینترنت را بررسی کنید.';
+    if (status >= 500) return 'Storage موقتاً پاسخ نداد؛ چند لحظه بعد دوباره تلاش کنید.';
+    if (raw) return 'Storage فایل را نپذیرفت: ' + raw;
+    return 'Storage فایل را نپذیرفت (کد ' + status + ').';
   }
 
   async function tusUpload(file, grant, status, onProgress) {
@@ -300,13 +362,25 @@
     verifyBody.set('path', grant.path);
     verifyBody.set('size', String(fileSize));
     var send = useNativeFetch || window.fetch;
-    var verify = await send('/admin/storage/direct', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'},
-      body: verifyBody.toString()
-    });
-    var result = await verify.json().catch(function(){ return {}; });
+    var post = function () {
+      return send('/admin/storage/direct', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'},
+        body: verifyBody.toString()
+      }).then(function (response) {
+        return response.json().catch(function(){ return {}; }).then(function (data) {
+          return {response: response, data: data};
+        });
+      });
+    };
+    var attempt = await post();
+    if (rotatedCsrf(attempt.response, attempt.data)) {
+      rememberCsrf(attempt.data.csrf_token);
+      verifyBody.set('csrf_token', attempt.data.csrf_token);
+      attempt = await post();
+    }
+    var verify = attempt.response, result = attempt.data;
     if (!verify.ok || !result.ok) {
       var failure=new Error(result.error || 'تأیید فایل مستقیم ناموفق بود.');
       failure.status=verify.status;
@@ -660,13 +734,25 @@
     body.set('mime', file.type || 'application/octet-stream');
     body.set('kind', kind);
     if (csrf) body.set('csrf_token', csrf);
-    var r = await nativeFetch('/admin/storage/direct', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'},
-      body: body.toString()
-    });
-    var data = await r.json().catch(function(){ return {}; });
+    var post = function () {
+      return nativeFetch('/admin/storage/direct', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'},
+        body: body.toString()
+      }).then(function (response) {
+        return response.json().catch(function(){ return {}; }).then(function (payload) {
+          return {response: response, data: payload};
+        });
+      });
+    };
+    var attempt = await serialisedGrant(post);
+    if (rotatedCsrf(attempt.response, attempt.data)) {
+      rememberCsrf(attempt.data.csrf_token);
+      body.set('csrf_token', attempt.data.csrf_token);
+      attempt = await serialisedGrant(post);
+    }
+    var r = attempt.response, data = attempt.data;
     if (!r.ok || !data.ok) throw new Error(data.error || 'مجوز آپلود مستقیم صادر نشد.');
     if (!data.token || !data.path || !data.bucket) {
       throw new Error('مجوز Storage ناقص است؛ فایل ارسال نشد.');

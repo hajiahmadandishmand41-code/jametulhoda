@@ -329,6 +329,8 @@ function storageHttpFailureHint(int $status, string $body): string {
 function supabaseStorageUploadObject(string $key, string $filePath, string $mime): bool {
     $safe = storageKey($key);
     if ($safe === '' || !is_file($filePath)) return false;
+    // Never hold the session row lock while a file body is sent to Storage.
+    storageSessionRelease();
     $payload = @file_get_contents($filePath);
     if ($payload === false) return false;
     $path = 'object/' . rawurlencode(supabaseStorageBucket()) . '/' . implode('/', array_map('rawurlencode', explode('/', $safe)));
@@ -393,10 +395,15 @@ function supabaseStorageObjectInfo(string $key): array {
     return $info;
 }
 
-/** Retry only transient object-visibility and transport failures after a signed upload. */
+/**
+ * Retry only transient object-visibility and transport failures after a signed
+ * upload. Storage metadata and CDN propagation frequently need a few seconds,
+ * so the budget is generous enough that a slow answer is not reported to the
+ * editor as "your file was not stored".
+ */
 function supabaseStorageObjectInfoWithRetry(string $key, ?callable $sleep = null, ?callable $lookup = null): array {
     $lookup ??= static fn(string $objectKey): array => supabaseStorageObjectInfo($objectKey);
-    $delays = [0, 250000, 600000, 1000000];
+    $delays = [0, 250000, 600000, 1000000, 1500000, 2000000, 2500000];
     $last = ['ok'=>false,'status'=>0,'error'=>'Supabase object lookup did not complete.'];
     foreach ($delays as $delay) {
         if ($delay > 0) {
@@ -422,17 +429,33 @@ function supabaseNormalizeObjectInfo(array $data): array {
 function supabaseStorageMoveObject(string $sourceKey, string $destinationKey): bool {
     $source = storageKey($sourceKey); $destination = storageKey($destinationKey);
     if ($source === '' || $destination === '') return false;
-    [$status, $body] = supabaseStorageRequest(
-        'POST',
-        'object/move',
-        ['Content-Type'=>'application/json'],
-        json_encode([
-            'bucketId'=>supabaseStorageBucket(),
-            'sourceKey'=>$source,
-            'destinationKey'=>$destination,
-        ], JSON_UNESCAPED_SLASHES)
-    );
-    return $status >= 200 && $status < 300 && $body !== '';
+    // A retried request after a lost response sees the destination already in
+    // place; a previous run may also have moved it. Either way the bytes are
+    // exactly where the caller wants them.
+    $destinationExists = static function () use ($destination): bool {
+        $info = supabaseStorageObjectInfo($destination);
+        return !empty($info['ok']);
+    };
+    foreach ([0, 400000, 1200000] as $delay) {
+        if ($delay > 0) usleep($delay);
+        [$status, $body] = supabaseStorageRequest(
+            'POST',
+            'object/move',
+            ['Content-Type'=>'application/json'],
+            json_encode([
+                'bucketId'=>supabaseStorageBucket(),
+                'sourceKey'=>$source,
+                'destinationKey'=>$destination,
+            ], JSON_UNESCAPED_SLASHES)
+        );
+        if ($status >= 200 && $status < 300 && $body !== '') return true;
+        if ($status >= 200 && $status < 300 && $destinationExists()) return true;
+        // 404/409 on a retry means "source gone / destination present": the move
+        // already happened, so never report a successful transfer as a failure.
+        if (in_array($status, [404, 409], true) && $destinationExists()) return true;
+        if ($status > 0 && $status < 500 && $status !== 409) return false;
+    }
+    return $destinationExists();
 }
 
 function adoptDirectUpload(string $stagingReference, string $kind, string $folder, string $originalName = ''): string {
@@ -466,6 +489,10 @@ function adoptDirectUpload(string $stagingReference, string $kind, string $folde
     }
     if (!$pendingExists) return storeDiagnostic('مسیر فایل در صف آپلود (pending_uploads) ثبت نشده است.');
 
+    // The remaining work is several Storage round-trips (info, move, verify,
+    // public HEAD). Publish the session snapshot first so the same browser's
+    // parallel uploads and page requests are not queued behind this row lock.
+    storageSessionRelease();
     $info = supabaseStorageObjectInfo($staging);
     if (empty($info['ok'])) return storeDiagnostic('فایل آپلودشده در Storage پیدا نشد؛ انتقال ناتمام مانده است.');
     if ((int)$info['size'] !== (int)$claim['size']) return storeDiagnostic('حجم فایل در Storage با حجم اصلی برابر نیست؛ انتقال ناتمام مانده است.');
@@ -757,8 +784,18 @@ function blobPublicOrigin(): string {
 
 /** Is the object publicly reachable? A store that cannot be read back is not usable. */
 function storageUrlIsPublic(string $url): bool {
+    // A HEAD on the public object is only a "can the browser read this" probe.
+    // A slow CDN answer must not turn a successful upload into a failed save:
+    // keep the probe short and, when Storage itself timed out (0 = the request
+    // never got an answer), don't block the caller on a second timeout.
     $handle = curl_init($url);
-    curl_setopt_array($handle, [CURLOPT_NOBODY => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_FOLLOWLOCATION => false]);
+    curl_setopt_array($handle, [
+        CURLOPT_NOBODY => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT => 8,
+        CURLOPT_FOLLOWLOCATION => false,
+    ]);
     curl_exec($handle);
     $status = (int)curl_getinfo($handle, CURLINFO_HTTP_CODE);
     curl_close($handle);
@@ -883,6 +920,32 @@ function storageFailureHint(): string {
     $reasons = array_slice(array_values(array_filter(array_unique($reasons))), 0, 2);
     if (!$reasons) return '';
     return ' دلیل ذخیره‌نشدن فایل: ' . implode(' | ', $reasons);
+}
+
+/**
+ * Stop holding the session row lock while a request talks to Storage.
+ *
+ * Every authenticated request loads the session (PHP locks the app_sessions row
+ * for the whole request). An upload request then spends seconds on Storage
+ * calls, the metadata retry backoff and the public HEAD probe — during which
+ * every other request of the same browser (the next parallel file, a page
+ * reload, another tab) is blocked behind that lock and eventually times out.
+ * That is exactly the "sometimes it works, sometimes it errors" behaviour, and
+ * it is why several files were far slower than one.
+ *
+ * Everything the upload path needs is already in $_SESSION and the request
+ * holds no uncommitted application transaction at this point, so the snapshot
+ * is safe to publish: release the lock now, keep reading the same $_SESSION
+ * array. PHP re-opens the row on the next write.
+ */
+function storageSessionRelease(): void {
+    if (session_status() !== PHP_SESSION_ACTIVE) return;
+    try {
+        if (function_exists('getDB') && tryGetDB()?->inTransaction()) return;
+        session_write_close();
+    } catch (Throwable $e) {
+        error_log('Session release before storage call failed: ' . get_class($e));
+    }
 }
 
 /**

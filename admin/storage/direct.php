@@ -27,9 +27,24 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     $fail('فقط درخواست POST پذیرفته می‌شود.', 405);
 }
 if (!isLoggedIn()) $fail('ابتدا وارد پنل مدیریت شوید.', 403);
-if (!verifyCsrfToken($_POST[CSRF_TOKEN_NAME] ?? '')) {
-    $fail('نشست شما منقضی شده است؛ صفحه را تازه‌سازی کنید.', 403);
+// The grant endpoint is called once per file (often several in parallel). A
+// token that rotated in another tab, or a session that expired while the editor
+// was choosing files, must be recoverable without losing the upload.
+$csrfOk = verifyCsrfToken($_POST[CSRF_TOKEN_NAME] ?? '');
+if (!$csrfOk && isLoggedIn()) {
+    // Same-origin JSON/XHR call by a signed-in editor: re-issue a fresh token
+    // with the response and let the browser retry this file once.
+    $_SESSION[CSRF_TOKEN_NAME] = bin2hex(random_bytes(32));
+    http_response_code(419);
+    echo json_encode([
+        'ok' => false,
+        'error' => 'نشست به‌روزرسانی شد؛ فایل به‌صورت خودکار دوباره ارسال می‌شود.',
+        'retry' => true,
+        'csrf_token' => $_SESSION[CSRF_TOKEN_NAME],
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
 }
+if (!$csrfOk) $fail('برای آپلود ابتدا وارد پنل مدیریت شوید.', 403);
 
 if (storageDriver() !== 'supabase') $fail('آپلود مستقیم نیازمند فعال‌بودن درایور Supabase است؛ فایل ارسال نشد.',409);
 
@@ -69,6 +84,9 @@ try {
             ->execute([$public]);
 
         $_SESSION['direct_uploads'][$key] = ['name'=>$name, 'size'=>$size, 'kind'=>$kind, 'mime'=>$mime, 'expires'=>time()+7200, 'verified'=>false];
+        // The bytes travel browser → Storage, so this request is done; publish
+        // the claim now instead of holding the session row lock until PHP exits.
+        storageSessionRelease();
         echo json_encode([
             'request_id' => basename($key),
             'mime' => $mime,

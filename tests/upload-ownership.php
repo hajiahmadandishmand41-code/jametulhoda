@@ -50,4 +50,23 @@ $log=storageFailureLog();
 contract($log!==[] && str_contains(implode(' | ',$log),'پیدا نشد'),'an unknown session claim is explained');
 $before=count(storageFailureLog());
 contract(storeDiagnostic('')==='' && count(storageFailureLog())===$before,'an empty diagnostic records nothing');
+// ── Session lock ───────────────────────────────────────────────────────────
+// An authenticated request locks the app_sessions row for its whole lifetime.
+// An upload request must hand that lock back before it talks to Storage, or the
+// same browser's parallel files and page reloads queue behind it and time out
+// (the intermittent "sometimes it works, sometimes it errors" report).
+contract(function_exists('storageSessionRelease'),'a session release helper exists for storage calls');
+$storageSource=file_get_contents(__DIR__.'/../includes/storage.php');
+$releaseBeforeVerify='storageSessionRelease();'."\n".'    $info = supabaseStorageObjectInfo($staging);';
+contract(str_contains($storageSource,$releaseBeforeVerify),
+    'adoptDirectUpload releases the session before verifying the object');
+$releaseBeforeBody='storageSessionRelease();'."\n".'    $payload';
+contract(str_contains($storageSource,$releaseBeforeBody),
+    'the server-side upload releases the session before sending a body');
+$grant=file_get_contents(__DIR__.'/../admin/storage/direct.php');
+$releaseBeforeAnswer='storageSessionRelease();'."\n".'        echo json_encode([';
+contract(str_contains($grant,$releaseBeforeAnswer),
+    'the grant endpoint publishes the claim and releases the session');
+contract(str_contains($grant,"'retry' => true"),'a rotated CSRF token is recoverable instead of fatal');
+contract(str_contains($grant,'if (!$csrfOk) $fail('),'an anonymous caller is still refused');
 echo "$checks upload ownership contracts passed; no live Supabase verification.\n";

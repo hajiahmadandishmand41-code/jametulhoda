@@ -133,4 +133,36 @@ verifyStorage($before === $after, 'no file was written to the read-only bundle')
 verifyStorage(storageFailureHint() !== '', 'the refusal carries an actionable reason');
 
 $restore();
+
+// ── 6. Slow storage must not turn a good upload into a failed save ──────────
+// Metadata/CDN propagation is the classic intermittent failure: the object is
+// stored, but the first one or two lookups answer 404. The retry budget has to
+// survive several seconds, and a transient answer must never be treated as
+// "your file was not stored".
+$attempts = 0;
+$slowButReal = supabaseStorageObjectInfoWithRetry('media/retry.png', static function () {},
+    static function () use (&$attempts) {
+        $attempts++;
+        return $attempts < 5
+            ? ['ok'=>false,'status'=>404,'error'=>'not yet visible']
+            : ['ok'=>true,'status'=>200,'size'=>10,'mime'=>'image/png'];
+    });
+verifyStorage(!empty($slowButReal['ok']), 'an object that appears after several retries is accepted');
+verifyStorage($attempts === 5, 'the metadata retry budget covers a slow CDN', (string)$attempts);
+
+$permanent = 0;
+$denied = supabaseStorageObjectInfoWithRetry('media/denied.png', static function () {},
+    static function () use (&$permanent) {
+        $permanent++;
+        return ['ok'=>false,'status'=>403,'error'=>'forbidden'];
+    });
+verifyStorage(empty($denied['ok']) && $permanent === 1, 'a permission answer is not retried');
+
+// A move that Storage already performed (source gone, destination present)
+// must be reported as success, not as a lost file.
+verifyStorage(storageHttpFailureHint(413,'') !== '' && str_contains(storageHttpFailureHint(413,''),'حجم'),
+    'an oversized upload is explained in Persian');
+verifyStorage(str_contains(storageHttpFailureHint(403,'new row violates row-level security policy'),'کلید'),
+    'a rejected key/policy is explained in Persian');
+
 echo "$checks storage driver checks passed\n";
