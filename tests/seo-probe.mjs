@@ -105,6 +105,43 @@ record('homepage is included in the sitemap', Boolean(homeEntry), homeLoc);
 record('homepage lastmod matches the newest persisted content date', newestLastmod ? homeLastmod === newestLastmod : !homeLastmod, homeLastmod || '(no persisted content dates)');
 record('robots and sitemap use the configured site origin', (robots.text.match(/Sitemap:\s*(\S+)/i) || [])[1] === abs('/sitemap.xml'), (robots.text.match(/Sitemap:.*/i) || [''])[0].trim());
 
+// 1b. AI source endpoints (llms.txt convention) --------------------------------
+console.log('\n--- AI source endpoints ---');
+const llms = await get('/llms.txt');
+record('GET /llms.txt → 200', llms.status === 200, String(llms.status));
+record('/llms.txt is text/plain', (llms.headers.get('content-type') || '').includes('text/plain'), llms.headers.get('content-type') || '');
+record('/llms.txt declares the official H1', llms.text.startsWith('# مدرسه علمیه جامعه‌الهدی کابل'), (llms.text.split('\n')[0] || '').slice(0, 60));
+record('/llms.txt states the founder', llms.text.includes('آیت‌الله محمدحسین حلیمی'), 'بنیان‌گذار آیت‌الله محمدحسین حلیمی');
+record('/llms.txt states the founding year', llms.text.includes('۱۴۰۲'), 'سال تأسیس ۱۴۰۲ هجری شمسی');
+record('/llms.txt declares the sitemap', /Sitemap|نقشه سایت/i.test(llms.text) && llms.text.includes('sitemap.xml'), 'Sitemap reference present');
+record('/llms.txt carries the disambiguation note', llms.text.includes('هم‌نام'), 'رفع ابهام نام present');
+record('/llms.txt links the official pages', ['/about', '/news', '/books', '/lessons', '/contact'].every((p) => llms.text.includes(p) || llms.text.includes('p=' + p.slice(1))), 'about/news/books/lessons/contact linked');
+
+const llmsFull = await get('/llms-full.txt');
+record('GET /llms-full.txt → 200', llmsFull.status === 200, String(llmsFull.status));
+record('/llms-full.txt is text/plain', (llmsFull.headers.get('content-type') || '').includes('text/plain'), llmsFull.headers.get('content-type') || '');
+record('/llms-full.txt embeds the official FAQ', llmsFull.text.includes('پرسش‌های متداول رسمی'), 'official FAQ section present');
+record('/llms-full.txt embeds the founder answer', llmsFull.text.includes('بنیان‌گذار مدرسه علمیه جامعه‌الهدی، آیت‌الله محمدحسین حلیمی است'), 'founder Q&A present');
+record('/llms-full.txt never exceeds a crawlable size', llmsFull.bytes.length < 512 * 1024, `${llmsFull.bytes.length} bytes`);
+
+const llmsHead = await fetch(abs('/llms.txt'), { method: 'HEAD', signal: AbortSignal.timeout(TIMEOUT_MS) });
+record('HEAD /llms.txt → 200 with empty body', llmsHead.status === 200, String(llmsHead.status));
+
+record('homepage advertises llms.txt via rel=alternate', /<link[^>]+rel=["']alternate["'][^>]*llms\.txt/i.test(home.text), (home.text.match(/<link[^>]+llms\.txt[^>]*>/i) || ['missing'])[0].slice(0, 120));
+const aboutPage = await get('/about');
+record('GET /about → 200', aboutPage.status === 200, String(aboutPage.status));
+const aboutBlocks = jsonLd(aboutPage.text);
+const faqBlock = aboutBlocks.find((b) => b && b['@type'] === 'FAQPage');
+record('/about emits FAQPage JSON-LD', Boolean(faqBlock), aboutBlocks.map((b) => b?.['@type']).filter(Boolean).join(', '));
+record('FAQPage has the official questions', Array.isArray(faqBlock?.mainEntity) && faqBlock.mainEntity.length >= 8, `${faqBlock?.mainEntity?.length ?? 0} questions`);
+record('FAQPage links back to the organization', faqBlock?.about?.['@id']?.endsWith('/#organization') ?? false, JSON.stringify(faqBlock?.about ?? {}));
+record('/about renders the founder visibly', aboutPage.text.includes('آیت‌الله محمدحسین حلیمی'), 'founder in visible HTML');
+record('/about renders the founding year visibly', aboutPage.text.includes('۱۴۰۲'), 'founding year in visible HTML');
+const homeOrgEarly = jsonLd(home.text).find((b) => b && /Organization$/i.test(b['@type'] || ''));
+record('Organization.foundingDate is 2023', homeOrgEarly?.foundingDate === '2023', homeOrgEarly?.foundingDate ?? 'missing');
+record('Organization.founder is a Person with the official name', homeOrgEarly?.founder?.['@type'] === 'Person' && homeOrgEarly?.founder?.name === 'آیت‌الله محمدحسین حلیمی', homeOrgEarly?.founder?.name ?? 'missing');
+record('Organization.alternateName covers the Latin spellings', Array.isArray(homeOrgEarly?.alternateName) && homeOrgEarly.alternateName.includes('Jametulhoda') && homeOrgEarly.alternateName.includes('Jameat-ul-Huda Islamic Seminary'), (homeOrgEarly?.alternateName ?? []).join('، '));
+
 // Query URLs are canonical on hosts without rewrite support. Detect that mode
 // from an actual rendered canonical, then permit only the site's explicit
 // public ?p= routes and their optional single slug/id — never search, filters,

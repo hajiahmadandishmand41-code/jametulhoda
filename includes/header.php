@@ -231,7 +231,7 @@ foreach ($navSections['more'] as $navSection) {
 unset($navRoute);
 ?>
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="fa-AF" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -254,11 +254,22 @@ unset($navRoute);
 if ($jhdPublicDbReady && session_status() === PHP_SESSION_ACTIVE): ?><meta name="csrf-token" content="<?= sanitize(generateCsrfToken()) ?>"><?php endif; ?>
 <title><?= sanitize($metaTitle) ?></title>
 <meta name="description" content="<?= sanitize($metaDesc) ?>">
-<?php if ($noindexSeo): ?><meta name="robots" content="noindex,follow,max-image-preview:large"><?php else: ?><meta name="robots" content="index,follow,max-image-preview:large"><?php endif; ?>
+<?php if ($noindexSeo): ?><meta name="robots" content="noindex,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"><?php else: ?><meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"><?php endif; ?>
 <?php if ($canonical): ?>
 <link rel="canonical" href="<?= sanitize($canonical) ?>">
 <meta property="og:url" content="<?= sanitize($canonical) ?>">
+<?php if (!$noindexSeo): ?>
+<?php /*
+ * Self-referencing hreflang: this site publishes exactly one language
+ * version (fa-AF, Dari Persian), so the canonical URL is its own alternate.
+ * No other hreflang is declared — there is no second version to point at,
+ * and inventing one would be a false signal.
+ */ ?>
+<link rel="alternate" hreflang="fa-AF" href="<?= sanitize($canonical) ?>">
+<link rel="alternate" hreflang="x-default" href="<?= sanitize($canonical) ?>">
 <?php endif; ?>
+<?php endif; ?>
+<link rel="alternate" type="text/plain; charset=utf-8" title="<?= sanitize($siteName) ?> — خلاصهٔ رسمی برای ایجنت‌های هوش مصنوعی (llms.txt)" href="<?= sanitize(canonicalUrl('llms.txt')) ?>">
 <meta property="og:locale" content="fa_AF">
 <meta property="og:type" content="<?= $ogType ?>">
 <meta property="og:title" content="<?= sanitize($metaTitle) ?>">

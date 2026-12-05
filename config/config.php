@@ -61,7 +61,23 @@ define('STORAGE_DIR', BASE_DIR . '/storage');
  */
 define('SITE_NAME',   'مدرسه جامعه‌الهدی');
 define('SITE_SLOGAN', 'مرکز علمی، آموزشی و پژوهشی در پرتو قرآن و عترت');
-define('SITE_ALT_NAMES', ['جامعة‌الهدی', 'مدرسه علمیه جامعه‌الهدی']);
+/**
+ * Every spelling by which this one school — the Kabul one — is actually
+ * searched for, Persian and Latin alike. Published only as
+ * Organization.alternateName (and in /llms.txt) so engines reconcile the
+ * variants with the single primary brand above instead of minting a new
+ * entity per spelling. The Latin forms are transliterations of the same
+ * name, not claims about any other institution.
+ */
+define('SITE_ALT_NAMES', [
+    'جامعة‌الهدی',
+    'مدرسه علمیه جامعه‌الهدی',
+    'جامعه‌الهدی کابل',
+    'مدرسه علمیه جامعه‌الهدی کابل',
+    'Jametulhoda',
+    'Jamiat al-Huda Kabul',
+    'Jameat-ul-Huda Islamic Seminary',
+]);
 /** Short official description reused by Organization and the homepage. */
 define('SITE_DESCRIPTION', 'مدرسه علمی، آموزشی و پژوهشی علوم اسلامی در کابل، افغانستان؛ با تمرکز بر آموزش علوم اسلامی، تربیت طلاب، پژوهش دینی و ترویج فرهنگ قرآنی و اهل‌بیت (ع).');
 /** Real, deployed logo. The only logo file referenced by public code. */
@@ -74,6 +90,14 @@ define('SITE_LOGO_HEIGHT', 723);
  * homepage, the about page and every other page emit the identical value.
  */
 define('SITE_FOUNDER', 'آیت‌الله محمدحسین حلیمی');
+/**
+ * Founding year in the Solar Hijri calendar, as published on the about page.
+ * ۱۴۰۲ هجری شمسی began on 2023-03-21, so the schema.org foundingDate below
+ * uses year precision only («2023»): no month or day is known, and none is
+ * invented.
+ */
+define('SITE_FOUNDING_YEAR_SH', '۱۴۰۲ هجری شمسی');
+define('SITE_FOUNDING_YEAR', '2023');
 // Default canonical origin follows the domain supplied for this installation;
 // custom domains must override SITE_URL in the environment/local config.
 define('SITE_URL',    env_value('SITE_URL', env_value('VERCEL') ? 'https://jametulhoda.vercel.app' : 'https://jametulhoda.gt.tc'));
@@ -177,7 +201,7 @@ function renderFailurePage(string $id, bool $installed, bool $databaseError): st
         $body = '<p>یک خطای موقت رخ داد. چند لحظه بعد دوباره تلاش کنید.</p>'
             . '<p class="muted">اگر تکرار شد، Error Logs میزبان را با شناسه پیگیری زیر بررسی کنید.</p>';
     }
-    return '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">'
+    return '<!doctype html><html lang="fa-AF" dir="rtl"><meta charset="utf-8">'
         . '<meta name="viewport" content="width=device-width">'
         . '<title>' . $title . '</title>'
         . '<style>body{font-family:Tahoma,system-ui,sans-serif;background:#f4f7fb;color:#162033;margin:0}'

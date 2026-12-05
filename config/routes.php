@@ -101,6 +101,11 @@ return [
         '/sitemap.php'          => 'sitemap.php',
         '/robots.txt'           => 'robots.php',
         '/robots.php'           => 'robots.php',
+        // AI-readable site summaries (llms.txt convention). Dynamic like
+        // robots/sitemap so links always use the canonical URL registry.
+        '/llms.txt'             => 'llms.php',
+        '/llms-full.txt'        => ['file' => 'llms.php', 'get' => ['full' => '1']],
+        '/llms.php'             => 'llms.php',
 
         // ─── نصب ────────────────────────────────────────────────────────
         // تنها نشانی مجاز نصاب `/php/install` است. ریشهٔ `/install.php` عمداً

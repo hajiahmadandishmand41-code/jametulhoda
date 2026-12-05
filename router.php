@@ -45,7 +45,7 @@ if (env_value('VERCEL') && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 4 * 1024 * 1
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }
-    echo '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">'
+    echo '<!doctype html><html lang="fa-AF" dir="rtl"><meta charset="utf-8">'
         . '<meta name="viewport" content="width=device-width">'
         . '<title>۴۱۳ — حجم درخواست بیش از حد</title>'
         . '<style>body{font-family:Tahoma,system-ui,sans-serif;background:#f4f7fb;color:#162033;margin:0}'
@@ -125,7 +125,7 @@ function jhdNotFound(): void {
 
     echo <<<HTML
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="fa-AF" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
