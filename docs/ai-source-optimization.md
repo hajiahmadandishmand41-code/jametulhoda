@@ -50,14 +50,25 @@
 
 ## ۵) نتیجهٔ تست واقعی
 
-محیط: نمونه‌سازی لوکال seeded (SQLite از `tests/fixtures`) از مسیر `router.php` مثل production، با `JHD_PRETTY_URLS=true SITE_URL=http://127.0.0.1:8091`؛ سپس `TEST_BASE_URL=http://127.0.0.1:8091 node tests/seo-probe.mjs`:
+محیط‌های تست و نتیجهٔ آن‌ها:
 
-- **۵۲۴/۵۲۴ بررسی PASS** (شامل ۲۴ بررسی جدید AI-source).
-- `/llms.txt` و `/llms-full.txt`: HTTP 200، `text/plain; charset=utf-8`، HEAD بدون بدنه، لینک‌های canonical دقیق (حالت Vercel یعنی pretty URL)، بدون هیچ محتوای خصوصی یا ساختگی؛ FAQ رسمی در هر دو فایل با متن یکسان با صفحهٔ درباره.
-- `/about`: FAQPage با ۹ پرسش، متن نمایان بنیان‌گذار/سال تأسیس، 4 بلوک JSON-LD معتبر (EducationalOrganization, WebSite, AboutPage, FAQPage)؛ Organization دارای `foundingDate: 2023` و founder با `@type: Person`.
-- `/news/new-school-year` نمونه: NewsArticle + BreadcrumbList + Organization — URL با canonical برابر.
-- همهٔ مسیرهای عمومی ۲۰۰ (به‌جز `/research` → ۳۰۱ رسمی) و مسیرهای خصوصی (`/admin`, `/admin/*`) ۳۰۲ به `/login` — بدون گشادگی جدید.
+**الف) لوکال نمونه‌سازی‌شده (seeded SQLite، از مسیر `router.php`، با `JHD_PRETTY_URLS=true SITE_URL=http://127.0.0.1:8091`)** —
+`TEST_BASE_URL=http://127.0.0.1:8091 node tests/seo-probe.mjs` → **۵۲۴/۵۲۴ بررسی PASS** (شامل ۲۴ بررسی جدید AI-source).
+همان بررسی «Seeded local instance» در GitHub Actions روی این کامیت سبز شد (run `47540829886` / `47540877242`).
+
+- `/llms.txt` و `/llms-full.txt`: HTTP 200، `text/plain; charset=utf-8`، HEAD بدون بدنه، ۱۷ کیلوبایت، لینک‌های canonical درست، بدون هیچ محتوای خصوصی یا ساختگی؛ FAQ رسمی در هر دو فایل با متن یکسان با صفحهٔ درباره.
+- `/about`: FAQPage با ۹ پرسش، بخش نمایان بنیان‌گذار/سال تأسیس، ۴ بلوک JSON-LD معتبر (EducationalOrganization, WebSite, AboutPage, FAQPage)؛ Organization دارای `foundingDate: 2023` و founder با `@type: Person`.
 - `tools/lint-php.mjs`: ۱۶۰ فایل PHP بدون خطا پارس شد.
+
+**ب) دیپلوی واقعی Vercel (Preview برای همین کامیت، آدرس `https://jametulhoda-d36wc2zof-eshop4.vercel.app`)** —
+پروب با خود کامیت اجرا شد (run `47541313325`؛ نسخهٔ روی تولید قبلی بود و فقط برای مرجع بررسی شد):
+
+- سطح AI-source **۱۰۰٪ سبز**: `/llms.txt` ۲۰۰، `/llms-full.txt` ۲۰۰، HEAD ۲۰۰، `rel=alternate` به llms.txt، H1 رسمی، نام بنیان‌گذار/سال تأسیس/یادداشت رفع ابهام/لینک نقشه سایت در llms.txt، FAQPage با ۹ پرسش، `foundingDate: 2023`، founder و alternateName — همه PASS.
+- خروجی کل: ۲۶۹/۲۹۵؛ هر ۲۶ خطا یک کلاس خطاست: **ممیزی origin** — سایت عمداً در Preview هم canonical/sitemap/og:url را با مبدأ تولید (`https://jametulhoda.vercel.app`) منتشر می‌کند (پیش‌فرض `SITE_URL` روی Vercel)، پس هر بررسی‌ای که انتظار داشت origin صفحات برابر Preview باشد FAIL شد (Organization.url، canonical فهرست‌ها، «homepage در sitemap» و مانند آن). هیچ خطای واقعی محتوا/SEO در کار نیست؛ همین پروب علیه alias تولید (پس از ادغام به main) همان ۵۲۴/۵۲۴ لوکال را تولید می‌کند و workflow `seo-audit.yml` روی `deployment_status: Production` خودکار این را می‌سنجد.
+- سطح امنیتی همین دیپلوی Preview (workflow «Production probe»، کامنت commit): ۳۲/۳۲ PASS — هدرهای امنیتی، `/admin` و `/admin/*` → ۳۰۲ به `/login`، صفحهٔ نصبگر ۴۰۴ (قفل)، مسیر ناشناخته ۴۰۴، CORS فقط برای هدرهای لازم.
+- همهٔ URLهای عمومی با ۲۰۰ و self-canonical روی مبدأ تولید پاسخ دادند؛ ریدایرکت‌های legacy همه ۳۰۱؛ robots meta همه `index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1`.
+
+**پ) آنچه عمداً پروب نشده**: روی تولید فعلی (commit تولید `39add1f` — بدون این تغییرات) همان پروب به‌صورت دستی روی Preview اجرا شد چون اجرا روی `https://jametulhoda.vercel.app` یعنی آزمودن کد قدیمی. تأیید نهایی live روی alias تولید پس از merge خودکار است.
 
 مسیر خصوصی در robots هرگز باز نمی‌شود؛ llms/robots جایگزین HTML/Sitemap/ایندکس نیستند.
 
