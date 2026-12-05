@@ -15,16 +15,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (!empty($_POST['jhd_direct']['image
     } else {
         $uploaded = 0;
         $failed   = 0;
+        $reasons  = [];
         foreach (jhdDirectUploadPaths('images') as $directPath) {
             $claim = $_SESSION['direct_uploads'][$directPath] ?? null;
             $kind = is_array($claim) ? (string)($claim['kind'] ?? '') : '';
             $stored = adoptDirectUpload($directPath, $kind, 'media');
-            if ($stored) $uploaded++; else $failed++;
+            if ($stored) $uploaded++; else {
+                $failed++;
+                // Name the file and the exact refused step: a bare "خطا" taught
+                // nobody anything and made intermittent failures undebuggable.
+                $label = is_array($claim) && (string)($claim['name'] ?? '') !== '' ? (string)$claim['name'] : basename($directPath);
+                $reasons[] = '«' . $label . '»' . storageFailureHint();
+            }
         }
         foreach (($_FILES['images']['name'] ?? []) as $k => $name) {
             if ($name === '') continue;
             if (($_FILES['images']['error'][$k] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
                 $failed++;
+                // Same Persian wording as every other panel, without pulling in
+                // the gallery layer just for one helper.
+                $reasons[] = '«' . $name . '»: ' . match ((int)$_FILES['images']['error'][$k]) {
+                    UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'حجم فایل از سقف مجاز سرور بیشتر است.',
+                    UPLOAD_ERR_PARTIAL => 'فایل کامل دریافت نشد؛ دوباره تلاش کنید.',
+                    UPLOAD_ERR_NO_TMP_DIR => 'پوشهٔ موقت آپلود در دسترس نیست.',
+                    UPLOAD_ERR_CANT_WRITE => 'ذخیرهٔ فایل روی سرور انجام نشد.',
+                    UPLOAD_ERR_EXTENSION => 'یک افزونهٔ سرور آپلود را متوقف کرد.',
+                    default => 'خطای نامشخص هنگام دریافت فایل.',
+                };
                 continue;
             }
             $file = [
@@ -37,10 +54,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (!empty($_POST['jhd_direct']['image
                 $descriptor = storageDirectUploadDescriptor((string)$name);
                 $result = uploadFile($file, (string)$descriptor['kind'], 'media');
             if ($result) $uploaded++;
-            else $failed++;
+            else {
+                $failed++;
+                $reasons[] = '«' . $name . '»' . storageFailureHint();
+            }
         }
-        if ($uploaded > 0) $success = $uploaded . ' فایل با موفقیت آپلود شد.' . ($failed > 0 ? " ($failed فایل خطا)" : '');
-        elseif ($failed > 0) $error = 'ذخیرهٔ فایل‌ها انجام نشد؛ نوع، حجم یا اتصال Storage را بررسی کنید.';
+        if ($uploaded > 0) {
+            $success = $uploaded . ' فایل با موفقیت آپلود شد.' . ($failed > 0 ? " ({$failed} فایل خطا)" : '');
+            if ($reasons) $error = implode(' — ', array_slice(array_unique($reasons), 0, 3));
+        } elseif ($failed > 0) {
+            $error = implode(' — ', array_slice(array_unique($reasons), 0, 3));
+        }
     }
 }
 
