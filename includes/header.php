@@ -235,7 +235,7 @@ unset($navRoute);
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0a3a2c">
+<meta name="theme-color" content="#104b37">
 <meta name="plyr-sprite" content="<?= asset('vendor/plyr.svg') ?>">
 <?php
 /**
@@ -362,7 +362,6 @@ if (!$noindexSeo) {
 <link rel="stylesheet" href="<?= asset('css/design-system.css') ?>">
 <link rel="stylesheet" href="<?= asset('css/modern-theme.css') ?>">
 <?php if (!empty($GLOBALS['JHD_NEEDS_MAHDI_BANNER'])): ?>
-<!-- پوستهٔ بنر مهدوی فقط در صفحه‌ای که بنر را دارد بارگذاری می‌شود. -->
 <link rel="stylesheet" href="<?= asset('css/mahdi-banner.css') ?>">
 <?php endif; ?>
 <script src="<?= asset('js/interface.js') ?>" defer></script>
