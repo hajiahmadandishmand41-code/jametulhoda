@@ -547,12 +547,20 @@
     }
     /*
      * A file whose bytes already reached Storage must never be thrown away just
-     * because a later verification request failed (a dropped connection, a
-     * temporary 5xx, a superseded CSRF token). Keep the confirmed reference in
-     * the form; saving then either adopts it or reports the real server error
-     * instead of silently losing the upload.
+     * because a later verification request failed in transit (a dropped
+     * connection, a timeout, a temporary 5xx). The reference is kept so saving
+     * retries the server side instead of losing a completed upload.
+     *
+     * A *deliberate* rejection is different: when the finalize endpoint answers
+     * that Storage refused the object (quota, policy, MIME, size) or the session
+     * no longer owns it, the upload really is unusable and must stay unverified.
      */
-    function keepDelivered(entry,index){
+    function recoverableDelivery(error){
+      var code=Number(error&&error.status||0);
+      return code===0||code>=500||code===408||code===429;
+    }
+    function keepDelivered(entry,index,error){
+      if(!recoverableDelivery(error))return false;
       var path=deliveredPath(entry,index);
       if(!path)return false;
       paths[index]=path;verifiedFiles.set(entry.file,path);
@@ -566,7 +574,7 @@
           var index=cursor++,entry=selected.entries[index];
           try{await uploadEntry(entry,index);}
           catch(error){
-            if(keepDelivered(entry,index)){tracker.done(index);continue;}
+            if(keepDelivered(entry,index,error)){tracker.done(index);continue;}
             failureCount++;
             var message=error instanceof TypeError?'ارتباط شبکه یا CORS قطع شد.':(error&&error.message?error.message:'آپلود این فایل ناموفق بود.');
             tracker.fail(index,message,async function(){await uploadEntry(entry,index);failureCount=Math.max(0,failureCount-1);

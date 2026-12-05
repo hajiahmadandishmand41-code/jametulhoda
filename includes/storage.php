@@ -297,6 +297,35 @@ function supabaseSignedUploadUrl(string $signed): string {
     return str_starts_with($signed, $expected) ? $signed : '';
 }
 
+/**
+ * Translate a Storage HTTP failure into the action the operator must take.
+ * Supabase reports quota exhaustion, a full bucket, an oversized object and a
+ * paused project with different codes; without this the editor only sees
+ * «آپلود انجام نشد» and nobody knows which limit was hit.
+ */
+function storageHttpFailureHint(int $status, string $body): string {
+    $lower = strtolower($body);
+    if ($status === 413 || str_contains($lower, 'maximum allowed size') || str_contains($lower, 'too large')) {
+        return 'حجم فایل از سقف مجاز Storage بیشتر است؛ اندازه را کاهش دهید یا سقف پروژه را افزایش دهید.';
+    }
+    if (str_contains($lower, 'quota') || str_contains($lower, 'exceeded') || str_contains($lower, 'storage limit')) {
+        return 'سهمیهٔ فضای Storage پر شده است؛ در داشبورد Supabase سهمیهٔ پروژه را بررسی کنید.';
+    }
+    if ($status === 401 || $status === 403) {
+        return 'کلید دسترسی Storage پذیرفته نشد؛ SUPABASE_SERVICE_ROLE_KEY و سیاست‌های bucket را بررسی کنید.';
+    }
+    if ($status === 402) {
+        return 'پروژهٔ Supabase در وضعیت محدود/نیازمند پرداخت است؛ وضعیت پروژه را بررسی کنید.';
+    }
+    if ($status === 404) {
+        return 'bucket یا مسیر Storage پیدا نشد؛ نام SUPABASE_STORAGE_BUCKET را بررسی کنید.';
+    }
+    if ($status >= 500) {
+        return 'Storage موقتاً در دسترس نیست؛ کمی بعد دوباره تلاش کنید. اگر ادامه داشت وضعیت پروژهٔ Supabase را بررسی کنید.';
+    }
+    return '';
+}
+
 function supabaseStorageUploadObject(string $key, string $filePath, string $mime): bool {
     $safe = storageKey($key);
     if ($safe === '' || !is_file($filePath)) return false;
@@ -323,6 +352,8 @@ function supabaseStorageUploadObject(string $key, string $filePath, string $mime
     }
     if ($status < 200 || $status >= 300) {
         $reason = 'HTTP ' . $status . ($error !== '' ? ' ' . $error : '');
+        $advice = storageHttpFailureHint($status, (string)$body);
+        if ($advice !== '') $reason .= ' — ' . $advice;
         $detail = trim(mb_substr((string)$body, 0, 300));
         if ($detail !== '') $reason .= ' — ' . $detail;
         error_log('Supabase Storage upload failed for ' . $safe . ': ' . $reason);
