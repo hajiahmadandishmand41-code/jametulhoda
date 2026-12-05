@@ -290,3 +290,48 @@
   .jhd-mahdi__slide.is-active .jhd-mahdi__sub { animation: none; }
   .jhd-mahdi__dot.is-active .jhd-mahdi__dot-fill { animation: none; transform: scaleX(1); }
 }
+
+
+/* تایپوگرافی اصلاح‌شدهٔ فارسی و عربی بنر */
+.jhd-mahdi__content {
+  direction: rtl;
+  text-align: right;
+  align-items: flex-start;
+}
+.jhd-mahdi__title {
+  max-width: 100%;
+  font-family: var(--jhd-font-body, "Noto Sans Arabic"), "Noto Sans Arabic", Tahoma, sans-serif;
+  font-size: clamp(2rem, 1.35rem + 2.6vw, 3.25rem);
+  font-weight: 850;
+  line-height: 1.55;
+  letter-spacing: 0;
+  word-spacing: .02em;
+  overflow-wrap: anywhere;
+  font-kerning: normal;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+}
+.jhd-mahdi__title--ar {
+  direction: rtl;
+  unicode-bidi: plaintext;
+  text-align: right;
+  font-family: "Amiri", "Noto Naskh Arabic", "Traditional Arabic", serif;
+  font-size: clamp(1.35rem, .95rem + 2vw, 2.4rem);
+  font-weight: 700;
+  line-height: 1.9;
+  letter-spacing: 0;
+  word-spacing: .03em;
+  text-wrap: pretty;
+}
+.jhd-mahdi__sub {
+  max-width: 42rem;
+  font-family: var(--jhd-font-body, "Noto Sans Arabic"), "Noto Sans Arabic", Tahoma, sans-serif;
+  font-size: clamp(.92rem, .84rem + .32vw, 1.05rem);
+  line-height: 2.15;
+  text-align: right;
+  letter-spacing: 0;
+}
+@media (max-width: 767.98px) {
+  .jhd-mahdi__title { font-size: clamp(1.8rem, 7vw, 2.35rem); line-height: 1.5; }
+  .jhd-mahdi__title--ar { font-size: clamp(1.18rem, 5vw, 1.65rem); line-height: 1.85; }
+  .jhd-mahdi__sub { font-size: .9rem; line-height: 2; }
+}
