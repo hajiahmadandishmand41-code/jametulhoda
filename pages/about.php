@@ -3,8 +3,8 @@
  * about.php — درباره مدرسه
  */
 $pageTitle = 'درباره مدرسه جامعه‌الهدی';
-$metaTitleOverride = 'درباره مدرسه جامعه‌الهدی | معرفی، تاریخچه و فعالیت‌ها';
-$pageDesc = 'معرفی مدرسه جامعه‌الهدی در کابل؛ مرکز علمی، آموزشی و پژوهشی علوم اسلامی با تمرکز بر آموزش، پژوهش و معارف قرآن و عترت.';
+$metaTitleOverride = 'درباره مدرسه جامعه‌الهدی | معرفی، تاریخچه، بنیان‌گذار و فعالیت‌ها';
+$pageDesc = 'معرفی رسمی مدرسه علمیه جامعه‌الهدی کابل؛ مرکز علمی، آموزشی و پژوهشی علوم اسلامی در کابل، افغانستان؛ تأسیس ۱۴۰۲ هجری شمسی به بنیان‌گذاری آیت‌الله محمدحسین حلیمی؛ آموزش، پژوهش و معارف قرآن و عترت.';
 require_once __DIR__ . '/../includes/header.php';
 
 $aboutPhone = getSetting('phone', SITE_PHONE);
@@ -56,6 +56,9 @@ $aboutMapUrl = safeExternalUrl((string)getSetting('map_url', SITE_MAP_URL));
         ];
         ?>
         <script type="application/ld+json"><?= json_encode($aboutPageJsonLd, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?></script>
+        <?php $faqJsonLd = jhd_institution_faq_jsonld(canonicalUrl('about')); if ($faqJsonLd !== ''): ?>
+        <script type="application/ld+json"><?= $faqJsonLd ?></script>
+        <?php endif; ?>
         <div class="row g-4 align-items-start">
             <div class="col-lg-8">
                 <article class="jhd-prose" aria-labelledby="about-title">
@@ -68,6 +71,9 @@ $aboutMapUrl = safeExternalUrl((string)getSetting('map_url', SITE_MAP_URL));
                     <?php endif; ?>
                     <p>مدرسه علمیه جامعه‌الهدی در کابل، یک مرکز آموزشی و علمی در حوزه علوم اسلامی است که محتوای این وب‌سایت برای معرفی فعالیت‌های آموزشی، پژوهشی، فرهنگی و تربیتی آن و دسترسی آسان‌تر به محتوای مرتبط سامان یافته است.</p>
                     <p>جامعه‌الهدی در کنار آموزش دینی و علوم اسلامی، به مطالعه، پژوهش و عرضه محتوای علمی توجه دارد و می‌کوشد محیطی منظم و مناسب برای یادگیری، اندیشه‌ورزی و رشد علمی و اخلاقی طلاب و علاقه‌مندان فراهم کند.</p>
+
+                    <h2 class="about-card-title mt-4"><i class="bi bi-clock-history ms-2" aria-hidden="true"></i>بنیان‌گذاری و تاریخچه</h2>
+                    <p>مدرسه علمیه جامعه‌الهدی در سال <?= sanitize(defined('SITE_FOUNDING_YEAR_SH') ? SITE_FOUNDING_YEAR_SH : '۱۴۰۲ هجری شمسی') ?> در شهر کابل، افغانستان تأسیس شد و بنیان‌گذار آن <?= sanitize(defined('SITE_FOUNDER') ? SITE_FOUNDER : 'آیت‌الله محمدحسین حلیمی') ?> است. این وب‌سایت، وب‌سایت رسمی مدرسه است؛ اخبار، اطلاعیه‌ها، درس‌ها، کتاب‌ها و پژوهش‌های رسمی مدرسه از همین نشانی منتشر می‌شود و مؤسسات هم‌نام در دیگر شهرها یا کشورها نهادهای جداگانه‌ای هستند.</p>
 
                     <h2 class="about-card-title mt-4"><i class="bi bi-book ms-2" aria-hidden="true"></i>آموزش علوم دینی و اسلامی</h2>
                     <p>آموزش علوم اسلامی از محورهای اصلی محتوای مدرسه است. در بخش‌های آموزشی و علمی سایت، موضوعاتی مانند فقه و اصول، تفسیر قرآن، حدیث‌شناسی، کلام و فلسفه، ادبیات عرب و تاریخ اسلام بازتاب یافته است. هدف از ارائه این محتوا، فراهم‌کردن زمینه‌ای برای مطالعه منظم و تقویت فهم علمی و دینی است.</p>
@@ -93,6 +99,15 @@ $aboutMapUrl = safeExternalUrl((string)getSetting('map_url', SITE_MAP_URL));
             </div>
             <div class="col-lg-4">
                 <div class="about-sidebar">
+                    <div class="about-info-card mb-4">
+                        <h2 class="about-card-title"><i class="bi bi-patch-check ms-2 text-gold" aria-hidden="true"></i>هویت رسمی</h2>
+                        <ul class="about-list mb-0">
+                            <li><strong>نام رسمی:</strong> مدرسه علمیه جامعه‌الهدی کابل</li>
+                            <li><strong>بنیان‌گذار:</strong> <?= sanitize(defined('SITE_FOUNDER') ? SITE_FOUNDER : 'آیت‌الله محمدحسین حلیمی') ?></li>
+                            <li><strong>سال تأسیس:</strong> <?= sanitize(defined('SITE_FOUNDING_YEAR_SH') ? SITE_FOUNDING_YEAR_SH : '۱۴۰۲ هجری شمسی') ?> — کابل، افغانستان</li>
+                            <li><strong>نام‌های دیگر همین مؤسسه:</strong> <?= sanitize(implode('، ', array_filter(defined('SITE_ALT_NAMES') ? SITE_ALT_NAMES : []))) ?></li>
+                        </ul>
+                    </div>
                     <div class="about-info-card mb-4">
                         <h2 class="about-card-title"><i class="bi bi-diagram-3 ms-2 text-gold" aria-hidden="true"></i>محورهای فعالیت</h2>
                         <ul class="about-list mb-0">
@@ -124,6 +139,17 @@ $aboutMapUrl = safeExternalUrl((string)getSetting('map_url', SITE_MAP_URL));
                 </div>
             </div>
         </div>
+        <section class="mt-5" aria-labelledby="about-faq-title">
+            <h2 id="about-faq-title" class="about-card-title"><i class="bi bi-question-circle ms-2" aria-hidden="true"></i>پرسش‌های متداول دربارهٔ مدرسه جامعه‌الهدی</h2>
+            <p class="text-muted">پاسخ‌های رسمی به پرسش‌های پرتکرار؛ همین متن در داده‌های ساختاریافتهٔ (FAQPage) این صفحه نیز منتشر می‌شود.</p>
+            <?php foreach (jhd_institution_faq() as $faqIndex => $faqItem): ?>
+            <details class="jhd-acc mb-2"<?= $faqIndex === 0 ? ' open' : '' ?>>
+                <summary><?= sanitize($faqItem['q']) ?></summary>
+                <div class="jhd-acc-body"><p class="mb-0"><?= sanitize($faqItem['a']) ?></p></div>
+            </details>
+            <?php endforeach; ?>
+            <p class="mt-3 small text-muted">صفحات مرتبط: <a href="<?= siteUrl('news') ?>">اخبار</a> · <a href="<?= siteUrl('announcements') ?>">اطلاعیه‌ها</a> · <a href="<?= siteUrl('lessons') ?>">دروس</a> · <a href="<?= siteUrl('books') ?>">کتابخانه</a> · <a href="<?= siteUrl('contact') ?>">تماس با ما</a></p>
+        </section>
     </div>
 </div>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

@@ -4165,7 +4165,10 @@ function organizationJsonLd(): array {
             'contentUrl' => canonicalUrl(SITE_LOGO_PATH),
             'caption' => SITE_NAME,
         ],
-        'description' => SITE_DESCRIPTION,
+        // One sentence of disambiguation, because «جامعه‌الهدی» is not a unique
+        // name in the world: this entity is the Kabul school and this domain.
+        'description' => SITE_DESCRIPTION . ' وب‌سایت رسمی مدرسه علمیه جامعه‌الهدی در کابل است؛ این مؤسسه با مراکز هم‌نام در دیگر شهرها و کشورها یکی نیست.',
+        'slogan' => SITE_SLOGAN,
         'inLanguage' => 'fa-AF',
         'areaServed' => ['@type' => 'Country', 'name' => 'Afghanistan'],
         'address' => [
@@ -4188,20 +4191,51 @@ function organizationJsonLd(): array {
     if (function_exists('getSetting')) {
         $email = (string)getSetting('email', SITE_EMAIL);
         $phone = (string)getSetting('phone', SITE_PHONE);
+        $street = trim((string)getSetting('address', SITE_ADDRESS));
         if (filter_var($email, FILTER_VALIDATE_EMAIL)) $data['email'] = 'mailto:' . $email;
         if ($phone !== '') $data['telephone'] = $phone;
+        if ($street !== '') $data['address']['streetAddress'] = $street;
 
-        // sameAs: only the official profiles configured for this school.
+        // sameAs: only the official profiles this site actually publishes.
+        // Telegram is the fallback the public footer renders when no profile
+        // is configured (includes/footer.php), so the structured data must
+        // list the same channel the visitor sees — never fewer, never others.
         $sameAs = [];
-        foreach (['social_telegram', 'social_youtube', 'social_instagram'] as $key) {
+        $telegram = safeExternalUrl((string)getSetting('social_telegram', ''));
+        if ($telegram === '') $telegram = 'https://t.me/jametulhoda';
+        $sameAs[] = $telegram;
+        foreach (['social_youtube', 'social_instagram'] as $key) {
             $profile = safeExternalUrl((string)getSetting($key, ''));
             if ($profile !== '' && !in_array($profile, $sameAs, true)) $sameAs[] = $profile;
         }
         if ($sameAs) $data['sameAs'] = $sameAs;
     }
 
+    // Founding year at year precision only: ۱۴۰۲ هجری شمسی began in 2023, and
+    // no month/day is published anywhere on this site, so none is asserted
+    // here either. The visible about page carries the same fact in full.
+    if (defined('SITE_FOUNDING_YEAR') && SITE_FOUNDING_YEAR !== '') {
+        $data['foundingDate'] = SITE_FOUNDING_YEAR;
+        $data['foundingLocation'] = [
+            '@type' => 'Place',
+            'address' => [
+                '@type' => 'PostalAddress',
+                'addressLocality' => 'کابل',
+                'addressCountry' => 'AF',
+            ],
+        ];
+    }
+
     $founderName = defined('SITE_FOUNDER') ? SITE_FOUNDER : '';
-    if ($founderName !== '') $data['founder'] = ['@type' => 'Person', 'name' => $founderName];
+    if ($founderName !== '') {
+        $data['founder'] = [
+            '@type' => 'Person',
+            '@id' => rtrim(SITE_URL, '/') . '/#founder',
+            'name' => $founderName,
+            'jobTitle' => 'بنیان‌گذار مدرسه علمیه جامعه‌الهدی',
+            'description' => 'بنیان‌گذار مدرسه علمیه جامعه‌الهدی در کابل، تأسیس‌شده در سال ۱۴۰۲ هجری شمسی.',
+        ];
+    }
 
     return $data;
 }
@@ -4213,15 +4247,99 @@ function websiteJsonLd(): array {
         '@type' => 'WebSite',
         '@id' => rtrim(SITE_URL, '/') . '/#website',
         'name' => SITE_NAME,
+        'alternateName' => array_values(array_filter(
+            defined('SITE_ALT_NAMES') ? SITE_ALT_NAMES : [],
+            static fn($n): bool => is_string($n) && $n !== '' && $n !== SITE_NAME
+        )),
+        'description' => SITE_DESCRIPTION,
         'url' => rtrim(SITE_URL, '/') . '/',
         'inLanguage' => 'fa-AF',
         'publisher' => ['@id' => rtrim(SITE_URL, '/') . '/#organization'],
+        // CreativeWork.creator — who built this website (not the school's
+        // founder, who is /#founder on the Organization node).
+        'creator' => ['@type' => 'Person', 'name' => defined('SITE_DEVELOPER') ? SITE_DEVELOPER : 'حاجی احمد صالحی'],
         'potentialAction' => [
             '@type' => 'SearchAction',
             'target' => rtrim(SITE_URL, '/') . '/search?q={search_term_string}',
             'query-input' => 'required name=search_term_string',
         ],
     ];
+}
+
+/**
+ * Institutional FAQ — the single source for three surfaces that must never
+ * disagree: the visible FAQ section on /about, its FAQPage JSON-LD, and the
+ * /llms.txt AI summary. Every answer is a fact already published on this
+ * site (identity, founder, founding year, subjects, contact routes); where
+ * the site has no verified list — the teachers — the answer says where the
+ * per-lesson attribution is published instead of inventing names.
+ *
+ * @return list<array{q:string,a:string}>
+ */
+function jhd_institution_faq(): array {
+    $founder = defined('SITE_FOUNDER') ? SITE_FOUNDER : '';
+    $foundingYear = defined('SITE_FOUNDING_YEAR_SH') ? SITE_FOUNDING_YEAR_SH : '';
+    return [
+        [
+            'q' => 'مدرسه علمیه جامعه‌الهدی کابل چیست؟',
+            'a' => 'مدرسه علمیه جامعه‌الهدی در کابل، مرکز علمی، آموزشی و پژوهشی علوم اسلامی در افغانستان است که در سال ' . $foundingYear . ' در کابل تأسیس شد. این وب‌سایت، وب‌سایت رسمی آن است و اخبار، مقالات، دروس، کتاب‌ها و پژوهش‌های مدرسه از همین نشانی منتشر می‌شود.',
+        ],
+        [
+            'q' => 'بنیان‌گذار جامعه‌الهدی کابل کیست؟',
+            'a' => $founder !== '' ? 'بنیان‌گذار مدرسه علمیه جامعه‌الهدی، ' . $founder . ' است.' : 'بنیان‌گذار مدرسه علمیه جامعه‌الهدی در صفحهٔ «درباره ما»ی همین وب‌سایت معرفی شده است.',
+        ],
+        [
+            'q' => 'جامعه‌الهدی کابل چه زمانی و کجا تأسیس شد؟',
+            'a' => 'مدرسه علمیه جامعه‌الهدی در سال ' . $foundingYear . ' در شهر کابل، افغانستان تأسیس شد.',
+        ],
+        [
+            'q' => 'جامعه‌الهدی کابل چه فعالیت‌های علمی و آموزشی دارد؟',
+            'a' => 'آموزش علوم اسلامی شامل فقه و اصول، تفسیر قرآن، حدیث‌شناسی، کلام و فلسفه، ادبیات عرب و تاریخ اسلام؛ همچنین مطالعه و پژوهش، تولید و عرضهٔ محتوای علمی شامل مقاله، پژوهش، گزارش، کتاب و درس، و فعالیت‌های فرهنگی و تربیتی.',
+        ],
+        [
+            'q' => 'استادان جامعه‌الهدی چه کسانی هستند؟',
+            'a' => 'مشخصات استاد یا مدرس هر درس در صفحهٔ همان درس در وب‌سایت رسمی جامعه‌الهدی درج می‌شود. فهرست درس‌های منتشرشده در بخش «دروس» و موضوعات علمی در بخش «موضوعات علمی» همین وب‌سایت در دسترس است.',
+        ],
+        [
+            'q' => 'اخبار و اطلاعیه‌های رسمی جامعه‌الهدی کجا منتشر می‌شود؟',
+            'a' => 'اخبار رسمی مدرسه در بخش «اخبار» و اطلاعیه‌ها در بخش «اطلاعیه‌ها»ی همین وب‌سایت رسمی منتشر می‌شود؛ برای برنامه‌ها و فعالیت‌های مذهبی نیز بخش‌های «رویدادها و برنامه‌ها» و «فعالیت‌های مذهبی» وجود دارد.',
+        ],
+        [
+            'q' => 'کتاب‌ها و درس‌های جامعه‌الهدی را کجا می‌توان مطالعه کرد؟',
+            'a' => 'کتاب‌ها در بخش «کتابخانه»، درس‌ها در بخش «دروس»، و سخنرانی‌های صوتی و تصویری در بخش «صوت و تصویر» همین وب‌سایت منتشر می‌شود.',
+        ],
+        [
+            'q' => 'چگونه می‌توان با مدرسه جامعه‌الهدی تماس گرفت؟',
+            'a' => 'از طریق صفحهٔ «تماس با ما» در همین وب‌سایت؛ نشانی، شمارهٔ تماس و ایمیل مدرسه در کابل در همان صفحه درج شده است.',
+        ],
+        [
+            'q' => 'جامعه‌الهدی کابل با مؤسسات هم‌نام چه تفاوتی دارد؟',
+            'a' => 'این وب‌سایت، وب‌سایت رسمی مدرسه علمیه جامعه‌الهدی در کابل (تأسیس ' . $foundingYear . ') است. مؤسسات هم‌نام در دیگر شهرها یا کشورها نهادهای جداگانه‌ای هستند و این نشانی فقط به مدرسهٔ کابل تعلق دارد.',
+        ],
+    ];
+}
+
+/** FAQPage JSON-LD built from jhd_institution_faq() — identical to the visible text. */
+function jhd_institution_faq_jsonld(string $pageUrl): string {
+    if (!SITE_URL || $pageUrl === '') return '';
+    $entities = [];
+    foreach (jhd_institution_faq() as $item) {
+        $entities[] = [
+            '@type' => 'Question',
+            'name' => $item['q'],
+            'acceptedAnswer' => ['@type' => 'Answer', 'text' => $item['a']],
+        ];
+    }
+    return json_encode([
+        '@context' => 'https://schema.org',
+        '@type' => 'FAQPage',
+        '@id' => rtrim($pageUrl, '/') . '#faq',
+        'url' => $pageUrl,
+        'inLanguage' => 'fa-AF',
+        'isPartOf' => ['@id' => rtrim(SITE_URL, '/') . '/#website'],
+        'about' => ['@id' => rtrim(SITE_URL, '/') . '/#organization'],
+        'mainEntity' => $entities,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 }
 
 /** schema.org type that best describes a published post. */

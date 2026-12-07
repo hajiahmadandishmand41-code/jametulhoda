@@ -54,7 +54,7 @@ if ($__p !== '') {
     if ($__resolved === null) {
         http_response_code(404);
         header('Content-Type: text/html; charset=utf-8');
-        echo '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">'
+        echo '<!doctype html><html lang="fa-AF" dir="rtl"><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width"><title>۴۰۴ — صفحه پیدا نشد</title>'
             . '<body class="jhd-public-site"><main class="jhd-section" style="min-height:100vh;display:grid;place-items:center;padding-block:3rem">'
             . '<div class="jhd-empty-state" style="width:min(100%,520px);padding:2rem 1.25rem">'
@@ -77,7 +77,7 @@ if ($__p !== '') {
     }
     http_response_code(404);
     header('Content-Type: text/html; charset=utf-8');
-    echo '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>۴۰۴</title>'
+    echo '<!doctype html><html lang="fa-AF" dir="rtl"><meta charset="utf-8"><title>۴۰۴</title>'
         . '<main style="font-family:Tahoma;padding:40px;text-align:center">صفحه پیدا نشد — '
         . '<a href="' . htmlspecialchars(url(), ENT_QUOTES, 'UTF-8') . '">صفحه اصلی</a></main></html>';
     exit;

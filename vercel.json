@@ -34,7 +34,7 @@
       "dest": "/api/index.php"
     },
     {
-      "src": "^/(?:sitemap\\.xml|sitemap\\.php|robots\\.txt|robots\\.php)$",
+      "src": "^/(?:sitemap\\.xml|sitemap\\.php|robots\\.txt|robots\\.php|llms\\.txt|llms-full\\.txt|llms\\.php)$",
       "dest": "/api/index.php"
     },
     {

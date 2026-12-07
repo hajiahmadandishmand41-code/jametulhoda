@@ -114,6 +114,7 @@ $jhdCopyrightYear = $jhdCopyrightYearParts['year'] ?? (int)date('Y');
         <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
             <p>&copy; <?= $jhdCopyrightYear ?> <?= sanitize($siteName) ?> — تمامی حقوق محفوظ است.</p>
             <p class="footer-ayah d-none d-md-block mb-0">«طلب العلم فريضة على كل مسلم»</p>
+            <p class="mb-0">سازندهٔ وب‌سایت: <?= sanitize(defined('SITE_DEVELOPER') ? SITE_DEVELOPER : 'حاجی احمد صالحی') ?></p>
             <p class="d-flex gap-2 mb-0">
                 <a href="<?= url('sitemap.xml') ?>">نقشه سایت</a>
                 <span aria-hidden="true">·</span>
