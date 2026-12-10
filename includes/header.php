@@ -4,6 +4,7 @@ require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/member-auth.php';
 require_once __DIR__ . '/interactions.php';
+require_once __DIR__ . '/notifications.php';
 
 /**
  * HTML cache policy.
@@ -102,9 +103,15 @@ if ($jhdPublicDbReady) {
     startPublicSession();
     $isAdminLoggedIn = isLoggedIn();
     $isMemberLoggedIn = isMemberLoggedIn();
+    $memberUnreadNotifications = 0;
+    if ($isMemberLoggedIn && !$isAdminLoggedIn) {
+        try { $memberUnreadNotifications = jhd_notification_unread_count(getDB(), (int)currentUser()['id']); }
+        catch (Throwable) { $memberUnreadNotifications = 0; } // Older schemas remain usable until migration.
+    }
 } else {
     $isAdminLoggedIn = false;
     $isMemberLoggedIn = false;
+    $memberUnreadNotifications = 0;
 }
 
 /*
@@ -182,7 +189,7 @@ if (SITE_URL && !$responseIs404) {
     }
 }
 // Search, filter and 404 URLs stay out of the index while remaining crawlable.
-$authRoutes = ['login', 'register', 'logout', 'account', 'profile', 'password-change'];
+$authRoutes = ['login', 'register', 'logout', 'account', 'profile', 'password-change', 'notifications'];
 $routeNameForRobots = isset($_SERVER['JHD_ROUTE_NAME']) ? (string)$_SERVER['JHD_ROUTE_NAME'] : (string)($_GET['p'] ?? '');
 $authNoindex = in_array(preg_replace('~^admin/~', '', $routeNameForRobots), $authRoutes, true)
     || preg_match('~^/(?:admin/)?(login|register|logout|account|profile|password-change)(?:[/.]|$)~', $currentPath);
@@ -413,6 +420,9 @@ if (!$noindexSeo) {
             <a class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" href="<?= accountUrl() ?>">
                 <i class="bi bi-person-circle"></i><span>حساب من</span>
             </a>
+            <a class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" href="<?= sanitize(url('notifications')) ?>">
+                <i class="bi bi-bell"></i><span>اعلان‌ها</span><?php if ($memberUnreadNotifications > 0): ?><span class="badge bg-danger"><?= number_format($memberUnreadNotifications) ?></span><?php endif; ?>
+            </a>
             <?php else: ?>
             <a class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1" href="<?= loginUrl() ?>">
                 <i class="bi bi-box-arrow-in-left"></i><span>ورود</span>
@@ -422,6 +432,11 @@ if (!$noindexSeo) {
             </a>
             <?php endif; ?>
             </div>
+            <?php if ($isMemberLoggedIn): ?>
+            <a class="jhd-icon-btn d-md-none position-relative" href="<?= sanitize(url('notifications')) ?>" aria-label="اعلان‌ها">
+                <i class="bi bi-bell"></i><?php if ($memberUnreadNotifications > 0): ?><span class="badge bg-danger position-absolute top-0 start-0"><?= number_format($memberUnreadNotifications) ?></span><?php endif; ?>
+            </a>
+            <?php endif; ?>
             <a class="jhd-icon-btn d-md-none" href="<?= $isMemberLoggedIn ? accountUrl() : loginUrl() ?>" aria-label="حساب کاربری"><i class="bi bi-person-circle"></i></a>
             <?php endif; ?>
 
@@ -498,6 +513,7 @@ if (!$noindexSeo) {
         <a href="<?= adminProfileUrl() ?>" class="drawer-link"><i class="bi bi-person-gear"></i> پروفایل من</a>
         <a href="<?= adminLogoutUrl() ?>" class="drawer-link text-danger"><i class="bi bi-box-arrow-right"></i> خروج از حساب</a>
         <?php elseif ($isMemberLoggedIn): ?>
+        <a href="<?= sanitize(url('notifications')) ?>" class="drawer-link"><i class="bi bi-bell"></i> اعلان‌ها<?php if ($memberUnreadNotifications > 0): ?> <span class="badge bg-danger"><?= number_format($memberUnreadNotifications) ?></span><?php endif; ?></a>
         <a href="<?= accountUrl() ?>" class="drawer-link"><i class="bi bi-person-circle"></i> حساب کاربری</a>
         <a href="<?= url('password-change') ?>" class="drawer-link"><i class="bi bi-key"></i> تغییر رمز</a>
         <a href="<?= logoutUrl() ?>" class="drawer-link text-danger"><i class="bi bi-box-arrow-right"></i> خروج از حساب</a>

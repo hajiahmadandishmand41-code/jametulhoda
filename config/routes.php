@@ -95,6 +95,7 @@ return [
         '/register'             => 'pages/register.php',
         '/logout'               => 'pages/logout.php',
         '/account'              => 'pages/account.php',
+        '/notifications'        => 'pages/notifications.php',
         '/profile'              => 'pages/account.php',
         '/password-change'      => 'pages/password-change.php',
         '/sitemap.xml'          => 'sitemap.php',
@@ -158,6 +159,7 @@ return [
         '/admin/members'             => 'admin/members/index.php',
         '/admin/diagnostics'         => 'admin/diagnostics.php',
         '/admin/messages'            => 'admin/messages/index.php',
+        '/admin/notifications'       => 'admin/notifications/index.php',
         // مدیریت نظرات کاربران (تأیید/رد/حذف) — یک کنترلر واحد
         '/admin/comments'            => 'admin/comments/index.php',
         '/admin/media'               => 'admin/media/index.php',

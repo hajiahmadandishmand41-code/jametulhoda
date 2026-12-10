@@ -49,6 +49,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <a class="jhd-button" href="<?= adminDashboardUrl() ?>"><i class="bi bi-speedometer2 ms-2"></i>پنل مدیریت</a>
                 <a class="jhd-button jhd-button-ghost" href="<?= adminProfileUrl() ?>">ویرایش پروفایل</a>
                 <?php endif; ?>
+                <a class="jhd-button jhd-button-ghost" href="<?= sanitize(url('notifications')) ?>"><i class="bi bi-bell ms-2"></i>اعلان‌های من</a>
                 <a class="jhd-button jhd-button-ghost" href="<?= url('password-change') ?>">تغییر رمز عبور</a>
                 <a class="jhd-button jhd-button-ghost" href="<?= logoutUrl() ?>">خروج</a>
             </div>
