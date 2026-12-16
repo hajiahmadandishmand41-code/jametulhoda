@@ -21,7 +21,40 @@
  * This file is a test harness only; production never uses it.
  */
 import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Php, Request, Rewriter } from '@platformatic/php-node';
+
+// php-node 1.4.x workarounds (dev harness only; production runs vercel-php):
+//
+// 1. Requests that carry a multipart body together with a large response can
+//    deadlock, because the embedded SAPI never releases the request body
+//    stream. Reading php://input once up-front releases it — tests/fixtures/
+//    php-node/prepend.php does exactly that, and only for multipart bodies.
+//
+// 2. The embedded SAPI re-delivers the request body to the PHP parser instead
+//    of ending it at EOF, so every multipart file part is parsed up to
+//    max_file_uploads times and long urlencoded bodies can arrive duplicated.
+//    capping max_file_uploads at 5 makes the largest test form (the 5-file
+//    lesson create) parse exactly one clean copy: the parser stops right at
+//    the end of the first copy. Smaller forms see a few harmless duplicates.
+//    Production PHP never re-delivers the body.
+//
+// Point PHPRC at a generated php.ini so both apply before every script.
+const prependPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'fixtures/php-node/prepend.php');
+const iniDir = path.join(os.tmpdir(), 'jhd-php-ini');
+fs.mkdirSync(iniDir, { recursive: true });
+fs.writeFileSync(path.join(iniDir, 'php.ini'), [
+  `auto_prepend_file=${prependPath}`,
+  'max_file_uploads=5',
+  // Cap the runaway re-delivery at 150K: far above every test payload, far
+  // below the 8M default, so a stuck body loop ends quickly instead of hanging.
+  'post_max_size=150K',
+  '',
+].join('\n'));
+process.env.PHPRC = iniDir;
 
 const docroot = process.env.PHP_DOCROOT || process.cwd();
 const port = Number(process.env.PORT || 8080);
@@ -40,6 +73,13 @@ const server = http.createServer(async (req, res) => {
   const headers = {};
   for (const [name, value] of Object.entries(req.headers)) {
     if (value === undefined || value === null) continue;
+    // php-node 1.4.x deadlocks multipart uploads when the request advertises a
+    // Content-Length: its SAPI body stream is only drained after the PHP
+    // multipart parser stops reading, and the unbrowsed remainder wedges the
+    // request forever. Omitting the header switches PHP to "unknown length"
+    // mode, where the parser reads the body to EOF and the request completes.
+    // Real deployments run on Vercel's PHP runtime and are not affected.
+    if (name.toLowerCase() === 'content-length' && String(req.headers['content-type'] ?? '').toLowerCase().startsWith('multipart/form-data')) continue;
     headers[name] = Array.isArray(value) ? value.map(String) : [String(value)];
   }
 

@@ -5779,3 +5779,32 @@ body {
   .jhd-card:hover .jhd-card-media img,
   .jhd-reaction:hover { transform: none !important; }
 }
+
+/* ─── نوار ریلز صفحهٔ اصلی — ویدیوهای کوتاه، سبک ریلز شبکه‌های اجتماعی ─── */
+.jhd-reels{position:relative;margin-block:.35rem 1rem}
+.jhd-reels__controls{display:flex;gap:.4rem;margin-block-end:.55rem}
+.jhd-reels__nav{width:2.15rem;height:2.15rem;border-radius:50%;border:1px solid var(--jhd-border);background:var(--jhd-card,#fff);color:var(--jhd-green);display:grid;place-items:center;cursor:pointer;transition:background .15s ease}
+.jhd-reels__nav:hover{background:var(--jhd-green-soft)}
+.jhd-reels__nav:focus-visible{outline:2px solid var(--jhd-gold);outline-offset:2px}
+.jhd-reels__nav[disabled]{opacity:.45;cursor:default}
+.jhd-reels__track{display:flex;gap:.75rem;list-style:none;margin:0;padding:.25rem .25rem .85rem;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.jhd-reels__track:focus-visible{outline:2px solid var(--jhd-gold);outline-offset:4px;border-radius:1rem}
+.jhd-reels__item{flex:0 0 clamp(9.5rem,42vw,11.5rem);scroll-snap-align:start}
+.jhd-reel-card{display:flex;flex-direction:column;gap:.45rem;min-width:0}
+.jhd-reel-card__frame{position:relative;aspect-ratio:9/16;border-radius:.9rem;overflow:hidden;background:#0d2219;border:1px solid var(--jhd-border)}
+.jhd-reel-card__video{width:100%;height:100%;object-fit:cover;display:block}
+.jhd-reel-card__toggle{position:absolute;inset:0;border:0;padding:0;cursor:pointer;display:grid;place-items:center;background:linear-gradient(to top,rgba(6,18,13,.5),rgba(6,18,13,.05) 55%);color:#fff}
+.jhd-reel-card__toggle i{width:2.65rem;height:2.65rem;border-radius:50%;background:rgba(255,255,255,.92);color:#0d2219;display:grid;place-items:center;font-size:1.15rem;box-shadow:0 4px 18px rgba(0,0,0,.35);transition:transform .18s ease,opacity .18s ease}
+.jhd-reel-card.is-playing .jhd-reel-card__toggle{background:transparent}
+.jhd-reel-card.is-playing .jhd-reel-card__toggle i{opacity:0;transform:scale(.85)}
+.jhd-reel-card.is-playing .jhd-reel-card__toggle:hover i,
+.jhd-reel-card.is-playing .jhd-reel-card__toggle:focus-visible i{opacity:1;transform:scale(1)}
+.jhd-reel-card__toggle:focus-visible{outline:2px solid var(--jhd-gold);outline-offset:-4px}
+.jhd-reel-card__badge{position:absolute;top:.5rem;right:.55rem;display:inline-flex;align-items:center;gap:.25rem;background:rgba(6,18,13,.62);color:#fff;font-size:.66rem;padding:.2rem .55rem;border-radius:999px;pointer-events:none}
+.jhd-reel-card__title{margin:0;font-size:.82rem;font-weight:700;line-height:1.55}
+.jhd-reel-card__title a{color:var(--jhd-ink);text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.jhd-reel-card__title a:hover{color:var(--jhd-green)}
+.jhd-reel-card__meta{margin:0;font-size:.72rem;color:var(--jhd-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:768px){.jhd-reels__item{flex-basis:clamp(10.5rem,20vw,13.25rem)}}
+@media(min-width:992px){.jhd-reels__item{flex-basis:clamp(11rem,15vw,13.5rem)}}
+@media(max-width:575px){.jhd-reels__controls{display:none}.jhd-reels__track{padding-inline:.15rem}}

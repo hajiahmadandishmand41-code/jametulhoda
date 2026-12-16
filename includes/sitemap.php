@@ -55,7 +55,7 @@ function jhd_sitemap_url(string $relative, string $origin): string {
         if (!is_string($value) || $value === '') throw new RuntimeException('Invalid sitemap parameter');
     }
     if (isset($query['p']) && !in_array($query['p'], [
-        'news','articles','reports','books','lessons','media','audios','events','programs',
+        'news','articles','reports','books','lessons','media','videos','audios','events','programs',
         'announcements','religious-activities','qa','speeches','about','contact',
         'post','article','research','report','event','announcement','program','religious',
         'speech','book','lesson','category','audio','video','topics','topic',
@@ -177,8 +177,11 @@ function jhd_sitemap_entries(PDO $db): array {
         $mediaCounts[$kind] += (int)$db->query("SELECT COUNT(*) FROM lessons WHERE status='published' AND COALESCE($column,'')<>''")->fetchColumn();
     }
     $mediaCounts['video'] += (int)$db->query("SELECT COUNT(*) FROM posts WHERE status='published' AND COALESCE(featured_video,'')<>''")->fetchColumn();
-    if ($mediaCounts['video']) $add(url('media')); // /videos is the identical default-video archive.
+    // سه صفحهٔ متمایز و self-canonical: آرشیو ویدیو (/videos)، آرشیو صوت
+    // (/audios) و هاب ترکیبی «صوت و تصویر» (/media) — نه یک محتوا با سه نشانی.
+    if ($mediaCounts['video']) $add(url('videos'));
     if ($mediaCounts['audio']) $add(url('audios'));
+    if ($mediaCounts['video'] || $mediaCounts['audio']) $add(url('media'));
 
     // The homepage is refreshed as the public catalogue changes. Its lastmod
     // is derived only from validated persisted content dates already present

@@ -1344,6 +1344,76 @@ function getLatestMediaItems(int $limit = 6): array {
     }
 }
 
+/**
+ * تازه‌ترین ویدیوهای منتشرشده برای بخش «ویدیوهای کوتاه (ریلز)» صفحهٔ اصلی.
+ *
+ * هر سه منبع واقعی ویدیو را — مثل خود کتابخانهٔ رسانه — پوشش می‌دهد:
+ *   ۱) رکوردهای media_files با kind='video' متصل به مطلب/درس منتشرشده
+ *   ۲) درس‌هایی که ستون video_file دارند بدون رکورد media_files
+ *   ۳) مطالبی که ستون featured_video دارند بدون رکورد media_files
+ * تکرارها (یک فایل از دو منبع) حذف می‌شوند؛ خروجی هم‌شکل با
+ * getLatestMediaItems است تا کارت رسانه بدون تغییر رندر شود.
+ */
+function getLatestVideos(int $limit = 6): array {
+    $limit = max(1, min(24, $limit));
+    $db = jhd_db();
+    if ($db === null) return [];
+    $sql = "SELECT m.id AS media_id, m.file_path AS path, 'video' AS media_kind,
+                   COALESCE(NULLIF(m.title,''), p.title, l.title, 'ویدیو') AS title,
+                   COALESCE(p.slug, l.slug, '') AS slug,
+                   COALESCE(p.post_type, '') AS post_type,
+                   COALESCE(p.featured_image, l.featured_image) AS featured_image,
+                   COALESCE(p.published_at, l.created_at, m.created_at) AS published_at,
+                   CASE WHEN p.id IS NOT NULL THEN 'post' WHEN l.id IS NOT NULL THEN 'lesson' ELSE 'media' END AS target,
+                   p.id AS post_id, l.id AS lesson_id,
+                   COALESCE(p.speaker, l.teacher, '') AS speaker
+            FROM media_files m
+            LEFT JOIN posts p   ON p.id = m.ref_id   AND m.ref_type = 'post'   AND p.status = 'published'
+            LEFT JOIN lessons l ON l.id = m.ref_id   AND m.ref_type = 'lesson' AND l.status = 'published'
+            WHERE m.kind = 'video' AND COALESCE(m.file_path,'') <> '' AND (p.id IS NOT NULL OR l.id IS NOT NULL)
+            UNION ALL
+            SELECT (SELECT pm.id FROM media_files pm WHERE pm.ref_type='lesson' AND pm.ref_id=l.id AND pm.kind='video' AND pm.file_path=l.video_file ORDER BY pm.id DESC LIMIT 1),
+                   l.video_file, 'video', COALESCE(NULLIF(l.title,''),'ویدیو'), COALESCE(l.slug,''), '',
+                   l.featured_image, l.created_at, 'lesson', NULL, l.id, COALESCE(l.teacher,'')
+            FROM lessons l
+            WHERE l.status='published' AND l.video_file IS NOT NULL AND l.video_file <> ''
+              AND NOT EXISTS (SELECT 1 FROM media_files pm WHERE pm.ref_type='lesson' AND pm.ref_id=l.id AND pm.kind='video' AND pm.file_path=l.video_file)
+            UNION ALL
+            SELECT (SELECT pm.id FROM media_files pm WHERE pm.ref_type='post' AND pm.ref_id=p.id AND pm.kind='video' AND pm.file_path=p.featured_video ORDER BY pm.id DESC LIMIT 1),
+                   p.featured_video, 'video', COALESCE(NULLIF(p.title,''),'ویدیو'), COALESCE(p.slug,''), COALESCE(p.post_type,''),
+                   p.featured_image, COALESCE(p.published_at, p.created_at), 'post', p.id, NULL, COALESCE(p.speaker,'')
+            FROM posts p
+            WHERE p.status='published' AND p.featured_video IS NOT NULL AND p.featured_video <> ''
+              AND NOT EXISTS (SELECT 1 FROM media_files pm WHERE pm.ref_type='post' AND pm.ref_id=p.id AND pm.kind='video' AND pm.file_path=p.featured_video)";
+    try {
+        $stmt = $db->prepare($sql);
+        $stmt->execute();
+        $rows = $stmt->fetchAll();
+    } catch (PDOException $e) {
+        error_log('getLatestVideos failed: ' . $e->getMessage());
+        return [];
+    }
+    // Newest first across the three UNION branches, then dedupe: the same file
+    // can resolve to the same media id from two sources.
+    usort($rows, static function (array $a, array $b): int {
+        return [(string)($b['published_at'] ?? ''), (int)($b['media_id'] ?? 0)]
+            <=> [(string)($a['published_at'] ?? ''), (int)($a['media_id'] ?? 0)];
+    });
+    $seen = [];
+    $out = [];
+    foreach ($rows as $row) {
+        $mediaId = (int)($row['media_id'] ?? 0);
+        $ownerKey = !empty($row['post_id']) ? 'post:' . (int)$row['post_id']
+            : (!empty($row['lesson_id']) ? 'lesson:' . (int)$row['lesson_id'] : 'media');
+        $key = $mediaId > 0 ? 'm:' . $mediaId : $ownerKey . ':' . (string)($row['path'] ?? '');
+        if (isset($seen[$key])) continue;
+        $seen[$key] = true;
+        $out[] = $row;
+        if (count($out) >= $limit) break;
+    }
+    return $out;
+}
+
 function countPosts(array $opts = []): int {
     $db = jhd_db();
     if ($db === null) return 0;
@@ -2189,6 +2259,7 @@ function jhd_display_mode_options(): array {
         'horizontal' => 'نمایش افقی (رسانه در کنار متن)',
         'video'      => 'نمایش ویدیویی (قاب رسانه و پخش)',
         'slider'     => 'نمایش اسلایدر / کاروسل افقی',
+        'reels'      => 'نمایش ریلز (نوار افقی ویدیوهای کوتاه، مانند ریلز شبکه‌های اجتماعی)',
         'minimal'    => 'نمایش فشرده (فقط عنوان و لینک)',
         'combined'   => 'نمایش ترکیبی (شاخص در کنار فهرست فرعی)',
     ];
@@ -2215,7 +2286,7 @@ function jhd_normalize_home_config(array $cfg): array {
             if ($legacyValues) $out['sections'][$key] = in_array(true, $legacyValues, true);
         }
         $item = is_array($cfg['layout'][$key] ?? null) ? $cfg['layout'][$key] : [];
-        $itemMode = is_string($item['mode'] ?? null) ? $item['mode'] : 'auto';
+        $itemMode = is_string($item['mode'] ?? null) ? $item['mode'] : ($key === 'videos' ? 'reels' : 'auto');
         $selectionMode = is_string($item['selection'] ?? null) ? $item['selection'] : (is_string($item['selection_mode'] ?? null) ? $item['selection_mode'] : 'auto');
         $sortMode = is_string($item['sort'] ?? null) ? $item['sort'] : ($key === 'popular' ? 'popular' : 'newest');
         $mobileMode = is_string($item['mobile_mode'] ?? null) ? $item['mobile_mode'] : 'same';
@@ -2236,7 +2307,7 @@ function jhd_normalize_home_config(array $cfg): array {
         $out['layout'][$key] = [
             'title'          => mb_substr(trim(is_string($item['title'] ?? null) ? $item['title'] : $label), 0, 100) ?: $label,
             'order'          => max(0, min(99, (int)($item['order'] ?? array_search($key, array_keys($labels))))),
-            'limit'          => max(1, min(in_array($key, ['popular', 'latest'], true) ? 3 : 12, (int)($item['limit'] ?? 3))),
+            'limit'          => max(1, min(in_array($key, ['popular', 'latest'], true) ? 3 : 12, (int)($item['limit'] ?? ($key === 'videos' ? 8 : 3)))),
             'category'       => max(0, (int)($item['category'] ?? 0)),
             'topic_id'       => max(0, (int)($item['topic_id'] ?? 0)),
             'mode'           => in_array($itemMode, $allowedModes, true) ? $itemMode : 'auto',
@@ -2512,7 +2583,8 @@ function jhd_post_end_rail_items(array $post): array {
 function jhd_home_section_labels(): array {
     return ['feature' => 'مطلب شاخص', 'popular' => 'پربازدیدترین‌ها', 'latest' => 'تازه‌ترین‌ها',
         'news' => 'اخبار', 'announcements' => 'اطلاعیه‌ها', 'writing' => 'مقالات', 'research' => 'پژوهش‌ها',
-        'books' => 'کتاب‌ها', 'lessons' => 'آموزش‌ها', 'topics' => 'موضوعات علمی', 'media' => 'رسانه‌ها'];
+        'books' => 'کتاب‌ها', 'lessons' => 'آموزش‌ها', 'topics' => 'موضوعات علمی', 'media' => 'رسانه‌ها',
+        'videos' => 'ویدیوهای کوتاه (ریلز)'];
 }
 
 function jhd_home_feature(array $cfg): ?array {

@@ -12,7 +12,7 @@ import fs from 'node:fs';
 
 const base = (process.env.TEST_BASE_URL || 'http://127.0.0.1:8080').replace(/\/$/, '');
 const cases = [
-  ['/', 'lang="fa"'],
+  ['/', 'lang="fa-AF"'],
   ['/news', 'اخبار'],
   ['/articles', 'مقالات'],
   ['/reports', 'گزارش'],
