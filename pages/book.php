@@ -77,7 +77,7 @@ $breadcrumbs = [
 $breadcrumbsJsonLd = breadcrumbsJsonLd($breadcrumbs);
 $bookJsonLd = bookJsonLd($book);
 
-$bookPageCfg = jhd_internal_page_config('book');
+$bookPageCfg = jhd_internal_page_config('book_detail');
 $resolvedBookMedia = jhd_resolve_featured_media($book, 'book');
 $topics = getTopicsForBook((int)$book['id']);
 $attachments = getMediaFor('book', (int)$book['id'], 'document');
@@ -132,6 +132,7 @@ $bookDownloadWordUrl = $bookDetailUrl . (str_contains($bookDetailUrl, '?') ? '&'
     'title' => (string)$book['title'],
     'views' => (int)($book['view_count'] ?? 0),
   ]); ?>
+  <?= $interactionHtml !== '' ? $interactionHtml : jhd_share_row($bookCanonical, (string)$book['title']) ?>
 
   <?php if (!empty($book['author']) || !empty($book['translator']) || !empty($book['publisher']) || !empty($book['publish_year']) || !empty($book['pages'])): ?>
   <section class="jhd-book-metadata" aria-label="مشخصات کتاب">
@@ -192,8 +193,6 @@ $bookDownloadWordUrl = $bookDetailUrl . (str_contains($bookDetailUrl, '?') ? '&'
     </div>
   </section>
   <?php endif; ?>
-
-  <?= $interactionHtml !== '' ? $interactionHtml : jhd_share_row($bookCanonical, (string)$book['title']) ?>
 
   <nav class="jhd-book-navigation" aria-label="پیوندهای کتاب">
     <a href="<?= sanitize(siteUrl('books')) ?>" class="btn btn-outline-secondary"><i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>بازگشت به کتابخانه</a>

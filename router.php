@@ -487,8 +487,8 @@ if ($queryRoute === '' && isset($_GET['slug']) && is_string($_GET['slug'])) {
         'programs'              => 'program',
         'religious-activities'  => 'religious',
         'events'                 => 'event',
-        'speeches'               => 'speech',
-        'qa'                     => 'qa',
+        'speeches'              => 'speech',
+        'qa'                    => 'qa',
     ];
     $listingPrefix = trim($path, '/');
     if (isset($legacyDetailRoutes[$listingPrefix])) {

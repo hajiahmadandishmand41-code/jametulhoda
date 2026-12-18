@@ -235,6 +235,7 @@ r=await api.get('/post.php?slug='+title);html=await r.text();check('edited conte
   r=await api.get('/admin/posts/create.php');csrf=token(await r.text());
   const galleryPostSlug='qa-gallery-'+stamp;
   r=await api.post('/admin/posts/create.php',{multipart:{csrf_token:csrf,title:galleryPostSlug,status:'published',post_type:'news','page_section[]':'home',content:'<p>مطلب آزمایشی گالری</p>','video_files[0]':{name:'featured-candidate.mp4',mimeType:'video/mp4',buffer:fs.readFileSync(new URL('./fixtures/video.mp4',import.meta.url))}},maxRedirects:0});
+  if (r.status() !== 303) { fs.writeFileSync('test-results/gal-create-fail.html', await r.text()); }
   check('gallery lifecycle fixture post created',r.status()===303,String(r.status()));
   const createdLocation=r.headers()['location']||'';
   const galleryPostId=createdLocation.match(/[?&]id=(\d+)/)?.[1];

@@ -41,6 +41,11 @@ const storageState = process.env.PROBE_SKIP_BROWSER
 const api = await request.newContext({ storageState, baseURL: base });
 const results = [];
 const findings = [];
+const skipped = [];
+const skip = (label, reason) => {
+  console.log(`SKIP  ${label}  ${reason}`);
+  skipped.push(`${label} — ${reason}`);
+};
 const check = (label, ok, detail = '') => {
   results.push({ label, ok, detail });
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${detail ? '  ' + detail : ''}`);
@@ -112,9 +117,6 @@ const diagnosticRow = (html, name) => {
 const storedFilesBeforeDirect = diagnosticRow(diagBeforeDirectHtml, 'stored_files');
 const mediaFilesBeforeDirect = diagnosticRow(diagBeforeDirectHtml, 'media_files');
 
-const browser = await chromium.launch({ headless: true });
-const browserContext = await browser.newContext({ storageState: await api.storageState() });
-const page = await browserContext.newPage();
 const directTitle = 'e2e-direct-video-' + stamp;
 let directPostId = null;
 let directVideoUrl = '';
@@ -122,6 +124,13 @@ const appOrigin = new URL(base).origin;
 const appCreatePosts = [];
 const oversizedAppPosts = [];
 const storagePatchBodies = [];
+const storageDriver = (diagBeforeDirectHtml.match(/درایور فعال: <strong>([^<]+)<\/strong>/)?.[1] || '').trim();
+if (!storageDriver.startsWith('supabase')) {
+  skip('13 MiB browser direct/resumable video upload', `storage driver "${storageDriver || 'unknown'}" — resumable TUS upload is a Supabase-only path`);
+} else {
+const browser = await chromium.launch({ headless: true });
+const browserContext = await browser.newContext({ storageState: await api.storageState() });
+const page = await browserContext.newPage();
 page.on('request', (request) => {
   const method = request.method();
   const requestUrl = new URL(request.url());
@@ -230,10 +239,12 @@ try {
   await browserContext.close().catch(() => {});
   await browser.close().catch(() => {});
 }
+}
 
 if (directPostId) {
-  const deleteCsrfDirect = csrfOf(await (await api.get('/admin/news/')).text())
-    || csrfOf(await (await api.get('/admin/')).text());
+  // Admin destructive actions follow the GET→confirm→POST bridge; only the
+  // confirmation page carries the CSRF token accepted by delete.php.
+  const deleteCsrfDirect = csrfOf(await (await api.get('/admin/news/delete?id=' + encodeURIComponent(String(directPostId)))).text());
   const delDirect = await api.post('/admin/news/delete.php', {
     form: { csrf_token: deleteCsrfDirect, id: directPostId },
     maxRedirects: 0,
@@ -321,9 +332,14 @@ if (postId) {
 
   const editPage = await api.get('/admin/news/edit.php?id=' + postId);
   const editHtml = await editPage.text();
+  // Only this post's own stored media must be listed as attachments; the public
+  // page also renders chrome/related imagery (favicons, side-card thumbnails)
+  // that are not attachments of the audited post.
+  const ownMedia = mediaUrls.filter((u) => u.includes('/posts/post-' + postId + '/'));
   check('admin edit page lists the attachments', editPage.status() === 200
-    && mediaUrls.every((u) => editHtml.includes(u.split('/').pop() ?? u)),
-    `${editPage.status()}`);
+    && ownMedia.length > 0
+    && ownMedia.every((u) => editHtml.includes(u.split('/').pop() ?? u)),
+    `${editPage.status()} own=${ownMedia.length}`);
 }
 
 // ── 6. Where do files physically live? ──────────────────────────────────────
@@ -353,8 +369,7 @@ if (process.env.JHD_E2E_OVERSIZE === '1') {
 
 // ── 8. Clean up the audit content ───────────────────────────────────────────
 if (postId && process.env.JHD_E2E_KEEP !== '1') {
-  const deleteCsrf = csrfOf(await (await api.get('/admin/news/')).text())
-    || csrfOf(await (await api.get('/admin/')).text());
+  const deleteCsrf = csrfOf(await (await api.get('/admin/news/delete?id=' + encodeURIComponent(String(postId)))).text());
   const del = await api.post('/admin/news/delete.php', {
     form: { csrf_token: deleteCsrf, id: postId },
     maxRedirects: 0,
@@ -367,6 +382,7 @@ if (postId && process.env.JHD_E2E_KEEP !== '1') {
 const failed = results.filter((r) => !r.ok);
 console.log(`\n=== ${results.length - failed.length}/${results.length} checks passed ===`);
 if (findings.length) console.log('FINDINGS:\n - ' + findings.join('\n - '));
-console.log(JSON.stringify({ base, passed: results.length - failed.length, total: results.length, findings }));
+if (skipped.length) console.log('SKIPPED:\n - ' + skipped.join('\n - '));
+console.log(JSON.stringify({ base, passed: results.length - failed.length, total: results.length, findings, skipped }));
 await api.dispose();
 process.exit(failed.length ? 1 : 0);

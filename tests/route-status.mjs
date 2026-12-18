@@ -170,9 +170,6 @@ for (const [path, marker] of [
 for (const [path, expectLoc] of [
   ['/post', '/articles'],
   ['/lesson', '/lessons'],
-  ['/topic', '/articles'],
-  ['/topic/mahdaviat', '/articles'],
-  ['/topic.php?slug=mahdaviat', '/articles'],
   ['/article/', '/articles'],
   ['/admin/', '/login'],
   ['/book/usul-aqaid?download=pdf', '/uploads/documents/seed-doc.pdf'],
@@ -180,6 +177,21 @@ for (const [path, expectLoc] of [
   const r = await get(path, { follow: false });
   check(`GET ${path} → redirect`, [301, 302, 303].includes(r.status), r.status);
   check(`GET ${path} location`, locationOk(r.location, expectLoc), r.location);
+}
+
+// Topic URLs are real pages (no redirect to the article archive): /topic serves
+// the «موضوعات علمی» listing, each topic slug serves its dedicated landing page,
+// and the legacy query form renders the same landing page like /post.php?slug=.
+{
+  const r = await get('/topic');
+  check('GET /topic → 200 topics listing', r.status === 200, r.status);
+  if (r.status === 200) check('topics listing body', r.text.includes('موضوعات علمی') && clean(r.text), '');
+  const d = await get('/topic/mahdaviat');
+  check('GET /topic/mahdaviat → 200 topic landing', d.status === 200, d.status);
+  if (d.status === 200) check('topic landing body', d.text.includes('هاب علمی') && clean(d.text), '');
+  const legacy = await get('/topic.php?slug=mahdaviat');
+  check('GET /topic.php?slug=mahdaviat → 200 topic landing', legacy.status === 200, legacy.status);
+  if (legacy.status === 200) check('legacy topic query body', legacy.text.includes('هاب علمی') && clean(legacy.text), '');
 }
 
 // ─── 4. Not found: real 404 status + 404 page (never empty 200) ──────────

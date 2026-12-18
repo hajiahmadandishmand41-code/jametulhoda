@@ -259,7 +259,13 @@ function handleDirectMediaUploads(string $refType, int $refId, array $paths, str
     foreach ($paths as $path) {
         if (!is_string($path) || $path === '') continue;
         $claim = $_SESSION['direct_uploads'][$path] ?? null;
-        $claimedKind = is_array($claim) ? (string)($claim['kind'] ?? '') : '';
+        if (!is_array($claim)) {
+            // Unknown/unowned staging reference: explain the missing claim instead
+            // of reporting it as a type mismatch (it never got a kind at all).
+            $result['errors'][] = 'ادعای آپلود مستقیم برای این فایل در این نشست پیدا نشد؛ فایل را دوباره بارگذاری کنید.';
+            continue;
+        }
+        $claimedKind = (string)($claim['kind'] ?? '');
         $acceptedKinds = $kind === 'document' ? ['pdf','word','file'] : [$kind];
         if (!in_array($claimedKind, $acceptedKinds, true)) {
             $result['errors'][]='نوع فایل انتخاب‌شده با فیلد پیوست سازگار نیست.';

@@ -734,7 +734,7 @@ $sets = array_merge($sets, $formValues);
                         $internalModes = jhd_display_mode_options();
                         foreach ($internalPagesDefs as $pageKey => $pageDef):
                             $pCfg = $internalPagesCfg[$pageKey] ?? $pageDef;
-                            $isSinglePage = in_array($pageKey, ['post', 'lesson', 'book'], true);
+                            $isSinglePage = in_array($pageKey, ['post_detail', 'lesson_detail', 'book_detail'], true);
                         ?>
                         <div class="col-12 col-md-6">
                             <div class="border rounded-3 p-2 h-100 bg-light bg-opacity-25">

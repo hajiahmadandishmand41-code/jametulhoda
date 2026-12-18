@@ -172,10 +172,11 @@ $interactionHtml = jhd_render_interactions([
                 <div class="single-post-summary"><p><?= sanitize($post['summary']) ?></p></div>
                 <?php endif; ?>
 
+                <?= $interactionHtml !== '' ? $interactionHtml : jhd_share_row(speechUrl($post), (string)$post['title']) ?>
+
                 <div class="single-post-content jhd-prose">
                     <?= safeRichText($post['content']) ?: '<p class="text-muted">متنی وارد نشده است.</p>' ?>
                 </div>
-                <?= $interactionHtml !== '' ? $interactionHtml : jhd_share_row(speechUrl($post), (string)$post['title']) ?>
 
                 <!-- ─── دانلود فایل‌های رسانه‌ای ───────────────────────────────── -->
                 <?php

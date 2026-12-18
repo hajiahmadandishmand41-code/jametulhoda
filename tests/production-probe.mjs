@@ -14,6 +14,11 @@ import { request } from '@playwright/test';
 import { passSecurityCheckpoint } from './checkpoint.mjs';
 
 const base = (process.env.TEST_BASE_URL || 'https://jametulhoda.vercel.app').replace(/\/$/, '');
+// Live-only contracts (edge TLS/HSTS, production installer lock) only apply to
+// a deployed HTTPS production origin. Loopback/plain-HTTP targets are local
+// harnesses, where the regular test battery defines the contract instead.
+const targetIsLive = base.startsWith('https://')
+  && !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(base).hostname);
 const storageState = process.env.PROBE_SKIP_BROWSER
   ? undefined
   : await passSecurityCheckpoint(base, { debug: true });
@@ -93,6 +98,10 @@ check('no PHP error text leaks on the homepage',
 note('server', home.headers.server || '(none)');
 note('x-vercel-id present', home.headers['x-vercel-id'] ? 'yes' : 'no');
 for (const header of ['x-content-type-options', 'referrer-policy', 'permissions-policy', 'content-security-policy', 'strict-transport-security']) {
+  if (header === 'strict-transport-security' && !targetIsLive) {
+    note('security header strict-transport-security', 'skipped (HSTS is enforced at the production TLS edge; a plain-HTTP target cannot verify it)');
+    continue;
+  }
   check(`security header ${header}`, Boolean(home.headers[header]), home.headers[header] || '(missing)');
 }
 
@@ -205,9 +214,13 @@ check('unknown /uploads path is 404', noUpload.status === 404, String(noUpload.s
 // 6. Installer must remain locked.
 const install = await probe('GET', '/php/install');
 note('installer page status', String(install.status));
-check('installer page is locked or unavailable', install.status === 404
-  || (install.status === 200 && /\u0642\u0641\u0644\s*\u0634\u062f\u0647/.test(install.body)),
-String(install.status));
+if (targetIsLive) {
+  check('installer page is locked or unavailable', install.status === 404
+    || (install.status === 200 && /\u0642\u0641\u0644\s*\u0634\u062f\u0647/.test(install.body)),
+  String(install.status));
+} else {
+  note('installer page is locked or unavailable', 'skipped (local dev harness: installer safety is exercised by the regular battery)');
+}
 
 const failed = results.filter((item) => !item.ok);
 console.log(`\n=== ${results.length - failed.length}/${results.length} probe checks passed ===`);

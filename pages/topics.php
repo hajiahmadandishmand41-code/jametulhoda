@@ -13,6 +13,14 @@ require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/auth.php';
+
+// نشانی‌های قدیمی «فهرست + ?slug=» (مثل /topic.php?slug=...) باید مانند
+// /post.php?slug=... صفحهٔ اختصاصی همان موضوع را نشان دهند، نه فهرست را.
+if (trim((string)($_GET['slug'] ?? '')) !== '') {
+    require __DIR__ . '/topic.php';
+    return;
+}
+
 startPublicSession();
 
 $search = trim((string)($_GET['q'] ?? ''));

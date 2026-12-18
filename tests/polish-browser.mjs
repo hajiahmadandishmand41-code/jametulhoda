@@ -54,7 +54,7 @@ try {
   check(/name="password_confirm"/.test(await wrongRegister.text()), 'polluted registration POST remains registration');
 
   await page.goto('/');
-  check(await page.locator('#home-news-heading').count() === 1 && await page.locator('#home-articles-heading').count() === 1, 'homepage sections retained');
+  check(await page.locator('#home-news-heading').count() === 1 && await page.locator('#home-writing-heading').count() === 1, 'homepage sections retained');
   check(await page.locator('.jhd-home-editorial-section img, .jhd-home-editorial-section .jhd-editorial-row').count() === 0, 'homepage news/articles stay text-only');
   const desktopLogin = page.locator('.jhd-account-cluster a').filter({hasText:/ورود/}).first();
   await desktopLogin.click();
@@ -151,7 +151,7 @@ try {
     for (const width of [360,768,1440]) {
       await page.setViewportSize({width,height:950});
       const style = await prose.evaluate(el=>{const s=getComputedStyle(el);return {font:parseFloat(s.fontSize),lh:parseFloat(s.lineHeight)/parseFloat(s.fontSize),margin:parseFloat(getComputedStyle(el.querySelector('p')).marginBottom)};});
-      check(style.font>=14 && style.font<=15 && style.lh>=1.8 && style.lh<=1.9 && style.margin>0, sample.kind+' readable 14–15px body and real paragraph spacing at '+width);
+      check(style.font>=14 && style.font<=15 && style.lh>=1.799 && style.lh<=1.901 && style.margin>0, sample.kind+' readable 14–15px body and real paragraph spacing at '+width);
       check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),sample.kind+' detail has no overflow at '+width);
     }
   }

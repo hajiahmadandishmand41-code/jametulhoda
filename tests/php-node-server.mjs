@@ -31,16 +31,18 @@ import { Php, Request, Rewriter } from '@platformatic/php-node';
 //
 // 1. Requests that carry a multipart body together with a large response can
 //    deadlock, because the embedded SAPI never releases the request body
-//    stream. Reading php://input once up-front releases it — tests/fixtures/
-//    php-node/prepend.php does exactly that, and only for multipart bodies.
+//    stream. Reading php://input once after PHP's own multipart parse releases
+//    it — tests/fixtures/php-node/prepend.php does exactly that, and only for
+//    multipart bodies (empirically exactly one copy per field/file).
 //
-// 2. The embedded SAPI re-delivers the request body to the PHP parser instead
-//    of ending it at EOF, so every multipart file part is parsed up to
-//    max_file_uploads times and long urlencoded bodies can arrive duplicated.
-//    capping max_file_uploads at 5 makes the largest test form (the 5-file
-//    lesson create) parse exactly one clean copy: the parser stops right at
-//    the end of the first copy. Smaller forms see a few harmless duplicates.
-//    Production PHP never re-delivers the body.
+// 2. The embedded SAPI can re-deliver the request body to the PHP parser as
+//    several overlapping prefixes of the body (cut points vary): field values
+//    arrive spliced ("52" → "5") and long multipart bodies lose parts. Every
+//    POST body is therefore also written verbatim to a per-request temp file
+//    and its path passed in X-JHD-Body-File; the prepend rebuilds $_POST from
+//    those pristine bytes (parse_str for urlencoded, text-field re-parse for
+//    multipart — $_FILES keeps the SAPI's real upload records). Production PHP
+//    never re-delivers the body.
 //
 // Point PHPRC at a generated php.ini so both apply before every script.
 const prependPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'fixtures/php-node/prepend.php');
@@ -55,6 +57,11 @@ fs.writeFileSync(path.join(iniDir, 'php.ini'), [
   '',
 ].join('\n'));
 process.env.PHPRC = iniDir;
+
+// Per-request pristine-body files for the X-JHD-Body-File workaround (see below).
+const bodyFileDir = path.join(os.tmpdir(), 'jhd-php-node-bodies');
+fs.mkdirSync(bodyFileDir, { recursive: true });
+let bodyFileSeq = 0;
 
 const docroot = process.env.PHP_DOCROOT || process.cwd();
 const port = Number(process.env.PORT || 8080);
@@ -83,6 +90,18 @@ const server = http.createServer(async (req, res) => {
     headers[name] = Array.isArray(value) ? value.map(String) : [String(value)];
   }
 
+  // Workaround 2: hand the pristine request body to the prepend bootstrap via a
+  // per-request temp file, immune to the re-delivery seam.
+  let bodyFile = null;
+  const reqContentType = String(req.headers['content-type'] ?? '').toLowerCase();
+  const wantsBodyFile = reqContentType.startsWith('application/x-www-form-urlencoded')
+    || reqContentType.startsWith('multipart/form-data');
+  if (body.length > 0 && wantsBodyFile) {
+    bodyFile = path.join(bodyFileDir, `${process.pid}-${Date.now().toString(36)}-${(bodyFileSeq++).toString(36)}.bin`);
+    fs.writeFileSync(bodyFile, body);
+    headers['x-jhd-body-file'] = [bodyFile];
+  }
+
   const socket = {
     localAddress: req.socket?.localAddress ?? '127.0.0.1',
     localPort: Number(req.socket?.localPort ?? port),
@@ -98,6 +117,7 @@ const server = http.createServer(async (req, res) => {
   try {
     response = await php.handleRequest(new Request({ method: req.method, url, headers, body, socket }));
   } catch (error) {
+    if (bodyFile) { try { fs.unlinkSync(bodyFile); } catch { /* already gone */ } }
     res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
     res.end('PHP runtime error: ' + (error?.message ?? String(error)));
     return;
@@ -109,9 +129,11 @@ const server = http.createServer(async (req, res) => {
       out[name.toLowerCase()] = response.headers.getAll ? response.headers.getAll(name) : [value];
     }
   }
+  if (process.env.JHD_DEBUG_HEADERS) console.error('[out]', JSON.stringify(out));
   const payload = Buffer.from(response.body ?? new Uint8Array());
   res.writeHead(Number(response.status ?? 200), out);
   res.end(payload);
+  if (bodyFile) { try { fs.unlinkSync(bodyFile); } catch { /* already gone */ } }
   console.log(`${req.method} ${req.url} -> ${response.status ?? 200} (${Date.now() - startedAt}ms)`);
 
   if (response.log && Buffer.byteLength(response.log)) {

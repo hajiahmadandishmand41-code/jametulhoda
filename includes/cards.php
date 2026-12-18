@@ -655,17 +655,28 @@ function jhd_post_archive(array $posts, array $opts = []): string {
         jhd_preload_post_topics($posts);
         $html .= jhd_grid_open('jhd-archive-rows');
         foreach ($posts as $post) {
-            $html .= renderPostCard($post, [
-                'row'          => true,
-                'col'          => 'col-12',
-                'excerpt'      => 130,
-                'cta'          => (string)($opts['cta'] ?? 'ادامه مطلب'),
-                'show_media'   => $showMedia,
-                'show_excerpt' => $showExcerpt,
-                'show_date'    => $showDate,
-                'show_meta'    => $showMeta,
-                'show_topics'  => $showTopics,
-            ]);
+            $rowType = (string)($post['post_type'] ?? '');
+            $html .= in_array($rowType, ['article', 'research'], true)
+                ? renderEditorialRow($post, [
+                    'excerpt'      => 130,
+                    'cta'          => (string)($opts['cta'] ?? 'ادامه مطلب'),
+                    'show_media'   => $showMedia,
+                    'show_excerpt' => $showExcerpt,
+                    'show_date'    => $showDate,
+                    'show_meta'    => $showMeta,
+                    'show_topics'  => $showTopics,
+                ])
+                : renderPostCard($post, [
+                    'row'          => true,
+                    'col'          => 'col-12',
+                    'excerpt'      => 130,
+                    'cta'          => (string)($opts['cta'] ?? 'ادامه مطلب'),
+                    'show_media'   => $showMedia,
+                    'show_excerpt' => $showExcerpt,
+                    'show_date'    => $showDate,
+                    'show_meta'    => $showMeta,
+                    'show_topics'  => $showTopics,
+                ]);
         }
         $html .= jhd_grid_close();
     }

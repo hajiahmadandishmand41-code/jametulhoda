@@ -184,7 +184,7 @@ if (!empty($featuredImagePaths[0])) {
     $ogImageAlt = (string)$post['title'];
 }
 
-$postPageCfg = jhd_internal_page_config('post');
+$postPageCfg = jhd_internal_page_config('post_detail');
 $postMediaPref = jhd_get_featured_media_pref('post', (int)$post['id']);
 $resolvedPostMedia = jhd_resolve_featured_media($post, 'post');
 $GLOBALS['JHD_DISABLE_PUBLIC_CACHE'] = true;
@@ -298,7 +298,7 @@ $interactionHtml = jhd_render_interactions([
     </section>
     <?php endif; ?>
 
-    
+    <?= $interactionHtml !== '' ? $interactionHtml : jhd_share_row($postCanonicalUrl, (string)$post['title']) ?>
 
     <?php
     $articleOutline = [];
@@ -324,7 +324,6 @@ $interactionHtml = jhd_render_interactions([
     </nav>
     <?php endif; ?>
     <div class="jhd-prose" itemprop="articleBody"><?= $articleBodyHtml ?: '<p class="text-muted">محتوایی ثبت نشده است.</p>' ?></div>
-    <?= $interactionHtml !== '' ? $interactionHtml : jhd_share_row($postCanonicalUrl, (string)$post['title']) ?>
 
     <?php if (!empty($post['sources'])): ?>
     <section class="jhd-side-card mt-4">

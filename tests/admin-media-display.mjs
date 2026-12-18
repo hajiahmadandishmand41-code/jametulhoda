@@ -35,7 +35,7 @@ try {
  check(auth.status()===303,'administrator authentication');
  const unauthorized=await request.newContext({baseURL:base});
  check((await unauthorized.post('/admin/storage/direct',{form:{action:'sign',name:'file.mp4',size:'13631488',kind:'video'}})).status()===403,'unauthenticated signing rejected');
- check((await api.post('/admin/storage/direct',{form:{action:'sign'}})).status()===403,'missing CSRF rejected');
+ check((await api.post('/admin/storage/direct',{form:{action:'sign'}})).status()===419,'missing CSRF triggers recoverable 419 retry');
  await unauthorized.dispose();
  let result=await post('/admin/banners/',banner,'image');
  check(result.response.status()===303,'A/F small image and banner saved');
