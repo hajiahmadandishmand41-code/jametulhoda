@@ -16,6 +16,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'خطای امنیتی.';
     } else {
         $title = trim((string)($_POST['title'] ?? ''));
+        $seo_title = trim((string)($_POST['seo_title'] ?? ''));
+        $seo_description = trim((string)($_POST['seo_description'] ?? ''));
         if ($title === '') $error = 'عنوان کتاب الزامی است.';
         if ($error === '') {
             try {
@@ -38,8 +40,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $status = in_array($_POST['status'] ?? '', ['published','draft'], true) ? $_POST['status'] : 'draft';
                 $pages = max(0, (int)($_POST['pages'] ?? 0));
                 $slug = ($title === (string)($book['title'] ?? '') && !empty($book['slug'])) ? (string)$book['slug'] : uniqueSlug('books', $title, $id);
-                $db->prepare('UPDATE books SET title=?,slug=?,description=?,author=?,translator=?,publisher=?,publish_year=?,pages=?,toc=?,cover_image=?,pdf_file=?,word_file=?,is_featured=?,sort_order=?,status=?,updated_at=NOW() WHERE id=?')->execute([
-                    $title,$slug,trim((string)($_POST['description'] ?? '')) ?: null,trim((string)($_POST['author'] ?? '')) ?: null,trim((string)($_POST['translator'] ?? '')) ?: null,trim((string)($_POST['publisher'] ?? '')) ?: null,trim((string)($_POST['publish_year'] ?? '')) ?: null,$pages ?: null,trim((string)($_POST['toc'] ?? '')) ?: null,$cover ?: null,$pdf ?: null,$word ?: null,!empty($_POST['is_featured']) ? 1 : 0,(int)($_POST['sort_order'] ?? 0),$status,$id
+                jhd_ensure_seo_columns();
+                $db->prepare('UPDATE books SET title=?,slug=?,description=?,author=?,translator=?,publisher=?,publish_year=?,pages=?,toc=?,cover_image=?,pdf_file=?,word_file=?,is_featured=?,sort_order=?,status=?,seo_title=?,seo_description=?,updated_at=NOW() WHERE id=?')->execute([
+                    $title,$slug,trim((string)($_POST['description'] ?? '')) ?: null,trim((string)($_POST['author'] ?? '')) ?: null,trim((string)($_POST['translator'] ?? '')) ?: null,trim((string)($_POST['publisher'] ?? '')) ?: null,trim((string)($_POST['publish_year'] ?? '')) ?: null,$pages ?: null,trim((string)($_POST['toc'] ?? '')) ?: null,$cover ?: null,$pdf ?: null,$word ?: null,!empty($_POST['is_featured']) ? 1 : 0,(int)($_POST['sort_order'] ?? 0),$status,$seo_title ?: null,$seo_description ?: null,$id
                 ]);
                 if (!empty($_POST['topics_form_present']) || isset($_POST['topic_ids'])) {
                     setBookTopics($id, jhd_parse_id_list($_POST['topic_ids'] ?? []));
@@ -68,6 +71,7 @@ $bookMediaPref = jhd_get_featured_media_pref('book', $id);
 $bookTopicIds = array_map(static fn(array $r): int => (int)$r['id'], getBookTopics($id));
 $allTopicsForBook = getTopics();
 ?>
+<section class="admin-card mb-3"><div class="admin-card-header">تنظیمات SEO (اختیاری)</div><div class="admin-card-body"><div class="mb-3"><label class="form-label" for="seo_title_b">عنوان SEO</label><input class="form-control" id="seo_title_b" name="seo_title" maxlength="300" value="<?= sanitize((string)($book['seo_title'] ?? '')) ?>" placeholder="خالی = عنوان کتاب"><p class="form-text mb-0">در صورت خالی‌بودن، عنوان کتاب استفاده می‌شود.</p></div><div class="mb-2"><label class="form-label" for="seo_description_b">توضیحات متا</label><textarea class="form-control" id="seo_description_b" name="seo_description" rows="3" maxlength="500" placeholder="خالی = توضیح / معرفی کتاب"><?= sanitize((string)($book['seo_description'] ?? '')) ?></textarea><p class="form-text mb-0">توصیف کوتاه یکتای این صفحه برای نتایج جستجو (حدود ۱۵۰ نویسه).</p></div></div></section>
 <section class="admin-card mb-3"><div class="admin-card-header">انتشار</div><div class="admin-card-body"><label class="form-label">وضعیت</label><select class="form-select mb-3" name="status"><option value="draft" <?= $book['status']==='draft'?'selected':'' ?>>پیش‌نویس</option><option value="published" <?= $book['status']==='published'?'selected':'' ?>>منتشرشده</option></select><label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="is_featured" value="1" <?= !empty($book['is_featured'])?'checked':'' ?>><span class="form-check-label">نمایش ویژه</span></label><button type="submit" class="btn btn-success w-100">ذخیره تغییرات</button></div></section>
 <section class="admin-card mb-3">
   <div class="admin-card-header"><i class="bi bi-stars ms-1"></i>انتخاب رسانه شاخص</div>

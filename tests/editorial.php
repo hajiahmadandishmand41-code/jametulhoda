@@ -148,14 +148,26 @@ $homeCfg = jhd_normalize_home_config(['hero_mode'=>'auto']);
 $lead = jhd_home_feature($homeCfg);
 verify($lead !== null && $lead['post_type'] !== '', 'auto lead resolves for homepage de-duplication');
 // Shared archive: lead once, no repeated records, compact rows on later pages/search.
+// قرارداد کارت آرشیو: article/research ردیف سردبیری (jhd-editorial-row) و بقیه
+// کارت ردیفی (jhd-card--row) می‌گیرند؛ همان قراردادی که آرشیوهای عمومی را می‌سازد.
 $archiveItems = getPosts(['sort'=>'newest', 'limit'=>3]);
 verify(count($archiveItems) === 3, 'archive fixture has three items');
+$archiveRowCounts = static function (array $posts): array {
+    $card = 0; $editorial = 0;
+    foreach ($posts as $row) {
+        if (in_array((string)($row['post_type'] ?? ''), ['article', 'research'], true)) $editorial++;
+        else $card++;
+    }
+    return [$card, $editorial];
+};
+[$restCard, $restEditorial] = $archiveRowCounts(array_slice($archiveItems, 1));
 $archive = jhd_post_archive($archiveItems);
 verify(substr_count($archive, 'class="jhd-lead"') === 1, 'one archive banner');
-verify(substr_count($archive, 'jhd-card--row') === 2, 'remaining stories are horizontal rows');
+verify(substr_count($archive, 'jhd-card--row') === $restCard && substr_count($archive, '<article class="jhd-editorial-row') === $restEditorial, 'remaining stories are horizontal rows (card or editorial row by type)');
+[$allCard, $allEditorial] = $archiveRowCounts($archiveItems);
 foreach ([['page'=>2], ['search'=>'test']] as $options) {
     $rows = jhd_post_archive($archiveItems, $options);
-    verify(!str_contains($rows, 'class="jhd-lead"') && substr_count($rows, 'jhd-card--row') === 3, 'search and pagination keep every item compact');
+    verify(!str_contains($rows, 'class="jhd-lead"') && substr_count($rows, 'jhd-card--row') === $allCard && substr_count($rows, '<article class="jhd-editorial-row') === $allEditorial, 'search and pagination keep every item compact');
 }
 verify(jhd_post_archive([]) === '', 'empty archive has no empty wrapper');
 verify(!str_contains(jhd_post_archive([$archiveItems[0]]), 'jhd-archive-rows'), 'single item has only a banner');

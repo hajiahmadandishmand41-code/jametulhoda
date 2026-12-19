@@ -20,6 +20,12 @@ jhd_validate_pagination($page, $total, $limit, 'اطلاعیه‌ها', url('ann
 $noindexSeo = ($total === 0);
 
 
+$breadcrumbs = [
+    ['name' => 'صفحه اصلی', 'url' => url()],
+    ['name' => 'اطلاعیه‌ها', 'url' => url('announcements')],
+];
+$breadcrumbsJsonLd = breadcrumbsJsonLd($breadcrumbs);
+
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="breadcrumb-bar"><div class="container"><nav><ol class="breadcrumb mb-0">

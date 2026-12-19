@@ -1,6 +1,12 @@
 <?php
 $pageTitle='پرسش و پاسخ';
 $pageDesc='پرسش و پاسخ‌های دینی و علمی — پاسخ‌های مستند بر اساس قرآن و روایات.';
+$breadcrumbs = [
+    ['name' => 'صفحه اصلی', 'url' => url()],
+    ['name' => 'پرسش و پاسخ', 'url' => url('qa')],
+];
+$breadcrumbsJsonLd = breadcrumbsJsonLd($breadcrumbs);
+
 require_once __DIR__.'/../includes/header.php';
 require_once __DIR__.'/../includes/functions.php';
 $pageCfg = jhd_internal_page_config('qa');

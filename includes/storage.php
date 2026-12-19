@@ -1069,10 +1069,16 @@ function storeValidatedFile(string $path, string $kind, string $folder, string $
         // image library is missing the original bytes are stored instead of
         // rejecting the upload. validateUpload() has already proven the real
         // MIME type (finfo) and that the bytes really decode as an image.
-        if ($kind === 'image' && storageHasImageLibrary()) {
+            if ($kind === 'image' && storageHasImageLibrary()) {
             $raw = @file_get_contents($path);
             $image = $raw === false ? false : @imagecreatefromstring($raw);
             if (!$image) return '';
+            // GD's WebP encoder rejects palette images ("Palette image not
+            // supported by webp"); normalize to truecolor first so palette
+            // PNG/GIF uploads never fail on WebP-capable GD builds.
+            if (function_exists('imagepalettetotruecolor')) {
+                @imagepalettetotruecolor($image);
+            }
             // Cap the stored resolution. A phone photo is often 4000px wide, but
             // the widest slot in the design system is ~1600px, so anything above
             // IMAGE_MAX_EDGE is pure bandwidth: it slows every card grid, every
@@ -1090,7 +1096,15 @@ function storeValidatedFile(string $path, string $kind, string $folder, string $
             $webp = function_exists('imagewebp');
             // Keep PNG transparency intact when WebP is unavailable.
             if (!$webp) { imagealphablending($image, false); imagesavealpha($image, true); }
-            $encoded = $webp ? imagewebp($image, $temporary, 85) : imagepng($image, $temporary, 8);
+            $encoded = $webp ? @imagewebp($image, $temporary, 85) : false;
+            if (!$webp || !$encoded || !filesize($temporary)) {
+                // WebP may be missing or may reject an input on some GD builds;
+                // a valid PNG always keeps the upload working instead of
+                // failing it.
+                imagealphablending($image, false); imagesavealpha($image, true);
+                $encoded = imagepng($image, $temporary, 8);
+                $webp = false;
+            }
             // PHP 8.5 deprecates imagedestroy(); dropping the reference lets
             // the GdImage object release its native resources automatically.
             unset($image);

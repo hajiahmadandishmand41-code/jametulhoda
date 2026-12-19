@@ -16,6 +16,12 @@ jhd_validate_pagination($page, $total, $limit, 'فعالیت‌های مذهبی
 $noindexSeo = ($total === 0);
 
 
+$breadcrumbs = [
+    ['name' => 'صفحه اصلی', 'url' => url()],
+    ['name' => 'فعالیت‌های مذهبی', 'url' => url('religious-activities')],
+];
+$breadcrumbsJsonLd = breadcrumbsJsonLd($breadcrumbs);
+
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="breadcrumb-bar"><div class="container"><nav><ol class="breadcrumb mb-0">

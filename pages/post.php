@@ -138,8 +138,10 @@ $related = getRelatedPosts($post);
 $relatedBooks = $primaryTopic ? getBooksByTopic((int)$primaryTopic['id'], 3) : [];
 $relatedLessons = $primaryTopic ? getLessonsByTopic((int)$primaryTopic['id'], 3) : [];
 
-$pageTitle = $post['title'];
-$pageDesc = $post['summary'] ? excerpt($post['summary'], 160) : excerpt(strip_tags($post['content'] ?? ''), 160);
+$pageTitle = trim((string)($post['seo_title'] ?? '')) !== '' ? trim((string)$post['seo_title']) : $post['title'];
+$pageDesc = trim((string)($post['seo_description'] ?? '')) !== ''
+    ? trim((string)$post['seo_description'])
+    : ($post['summary'] ? excerpt($post['summary'], 160) : excerpt(strip_tags($post['content'] ?? ''), 160));
 
 // Breadcrumbs + JSON-LD
 $breadcrumbs = [
@@ -236,7 +238,7 @@ $interactionHtml = jhd_render_interactions([
         </section>
         <?php else: ?>
         <figure class="jhd-article-figure">
-            <img src="<?= imgUrl($featuredImagePaths[0]) ?>" alt="<?= sanitize($post['title']) ?>" loading="eager" fetchpriority="high" decoding="async" itemprop="image">
+            <img src="<?= imgUrl($featuredImagePaths[0]) ?>" alt="<?= sanitize($post['title']) ?>"<?= jhdImageDimsAttrs($featuredImagePaths[0]) ?> loading="eager" fetchpriority="high" decoding="async" itemprop="image">
         </figure>
         <?php endif; ?>
     <?php endif; ?>
@@ -277,7 +279,7 @@ $interactionHtml = jhd_render_interactions([
         </section>
         <?php else: ?>
         <figure class="jhd-article-figure mt-3">
-            <img src="<?= imgUrl($featuredImagePaths[0]) ?>" alt="<?= sanitize($post['title']) ?>" loading="lazy" decoding="async" itemprop="image">
+            <img src="<?= imgUrl($featuredImagePaths[0]) ?>" alt="<?= sanitize($post['title']) ?>"<?= jhdImageDimsAttrs($featuredImagePaths[0]) ?> loading="lazy" decoding="async" itemprop="image">
         </figure>
         <?php endif; ?>
     <?php endif; ?>

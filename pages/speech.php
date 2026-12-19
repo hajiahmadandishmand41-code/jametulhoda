@@ -100,7 +100,7 @@ $interactionHtml = jhd_render_interactions([
 
                 <?php if ($post['featured_image']): ?>
                 <div class="single-post-img-wrap">
-                    <img src="<?= imgUrl($post['featured_image']) ?>" alt="<?= sanitize($post['title']) ?>" class="single-post-img" loading="lazy" decoding="async">
+                    <img src="<?= imgUrl($post['featured_image']) ?>" alt="<?= sanitize($post['title']) ?>" class="single-post-img"<?= jhdImageDimsAttrs($post['featured_image']) ?> loading="lazy" decoding="async">
                 </div>
                 <?php endif; ?>
 

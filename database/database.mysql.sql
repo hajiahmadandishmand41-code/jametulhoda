@@ -71,6 +71,8 @@ CREATE INDEX topics_featured ON topics(is_featured);
 CREATE TABLE IF NOT EXISTS posts (
   id              INT AUTO_INCREMENT,
   title           VARCHAR(400)     NOT NULL,
+  seo_title       VARCHAR(300)         NULL,
+  seo_description VARCHAR(500)         NULL,
   slug            VARCHAR(450)     NOT NULL,
   summary         TEXT                 NULL,
   content         TEXT             NULL,
@@ -240,6 +242,8 @@ CREATE TABLE IF NOT EXISTS settings (
 CREATE TABLE IF NOT EXISTS books (
   id          INT AUTO_INCREMENT,
   title       VARCHAR(400) NOT NULL,
+  seo_title       VARCHAR(300)         NULL,
+  seo_description VARCHAR(500)         NULL,
   slug        VARCHAR(300) NULL,
   description TEXT             NULL,
   cover_image VARCHAR(350)     NULL,

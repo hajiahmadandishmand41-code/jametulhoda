@@ -2,7 +2,7 @@
 /** Persistent editorial homepage; legacy query routes are kept intact. */
 $metaTitleOverride = 'مدرسه جامعه‌الهدی کابل | اخبار، مقالات و دروس علوم اسلامی';
 $pageTitle = 'مدرسه جامعه‌الهدی';
-$pageDesc = 'پایگاه علمی مدرسه جامعه‌الهدی در کابل؛ تازه‌ترین اخبار مدرسه، مقالات و پژوهش‌های علوم اسلامی، دروس حوزوی و ویدیوهای کوتاه.';
+$pageDesc = 'مدرسه علمیهٔ جامعه‌الهدی (جامعة‌الهدی) در دشت برچی کابل؛ تازه‌ترین اخبار مدرسه، مقالات و پژوهش‌های علوم اسلامی، دروس حوزوی و ویدیوهای کوتاه.';
 require_once __DIR__ . '/config/config.php';
 
 // Resolve the query route before conditionally loading authentication.

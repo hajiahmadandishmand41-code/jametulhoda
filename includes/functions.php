@@ -1064,6 +1064,40 @@ function imgUrl(string $path): string {
     return siteUrl($path);
 }
 
+/**
+ * Width/height attributes for an <img> so the browser reserves space and
+ * avoids layout shift (CLS). Real intrinsic dimensions are read when the
+ * file is stored locally and readable; otherwise the site's nominal 8:5
+ * media ratio reserves the box.
+ */
+function jhdImageDimsAttrs(string $path): string {
+    static $cache = [];
+    if ($path !== '' && isset($cache[$path])) return $cache[$path];
+    $w = 0;
+    $h = 0;
+    if ($path !== '' && defined('UPLOAD_DIR')) {
+        $rel = parse_url($path, PHP_URL_PATH);
+        $rel = is_string($rel) ? $rel : $path;
+        if (strncmp($rel, '/uploads/', 9) === 0) {
+            $file = UPLOAD_DIR . substr($rel, 9);
+            if (is_file($file)) {
+                $size = @getimagesize($file);
+                if (is_array($size) && !empty($size[0]) && !empty($size[1])) {
+                    $w = (int)$size[0];
+                    $h = (int)$size[1];
+                }
+            }
+        }
+    }
+    if ($w <= 0 || $h <= 0) {
+        $w = 800;
+        $h = 500;
+    }
+    $out = ' width="' . $w . '" height="' . $h . '"';
+    if ($path !== '') $cache[$path] = $out;
+    return $out;
+}
+
 function uploadImage(array $file, string $subdir = 'posts'): string {
     return uploadFile($file, 'image', $subdir ?: UPLOAD_IMAGES);
 }
@@ -1109,6 +1143,45 @@ function saveBase64Thumbnail(string $base64Data, string $subdir = 'posts'): stri
 function ensureFeaturedVideoColumn(): void {}
 function ensureLessonsColumns(): void {}
 function ensureSpeakerColumn(): void {}
+
+/**
+ * افزودن امن ستون‌های اختیاری SEO به جداول محتوا (افزودنی، ایدمپوتنت، قابل بازگشت).
+ * ستون‌های جدید nullable هستند و هیچ داده یا رفتار قبلی را تغییر نمی‌دهند؛ در
+ * نصب‌های قدیمی نیز با یک ALTER ساده اضافه می‌شوند.
+ */
+function jhd_ensure_seo_columns(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        $db = getDB();
+        $driver = databaseDriver();
+        foreach (['posts', 'books', 'lessons'] as $table) {
+            if ($driver === 'sqlite') {
+                $cols = $db->query("PRAGMA table_info($table)")->fetchAll();
+                $names = array_map(static fn($r): string => (string)($r['name'] ?? $r[1] ?? ''), $cols);
+            } elseif ($driver === 'mysql') {
+                $stmt = $db->prepare('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?');
+                $stmt->execute([$table]);
+                $names = $stmt->fetchAll(PDO::FETCH_COLUMN);
+            } else {
+                $stmt = $db->prepare('SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ?');
+                $stmt->execute([$table]);
+                $names = $stmt->fetchAll(PDO::FETCH_COLUMN);
+            }
+            foreach (['seo_title' => 'VARCHAR(300)', 'seo_description' => 'VARCHAR(500)'] as $col => $ddl) {
+                if (in_array($col, $names, true)) continue;
+                try {
+                    $db->exec("ALTER TABLE $table ADD COLUMN $col $ddl NULL");
+                } catch (Throwable $e) {
+                    error_log("Column $table.$col could not be added: " . get_class($e));
+                }
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('jhd_ensure_seo_columns failed: ' . get_class($e));
+    }
+}
 
 // ─── Media helpers ────────────────────────────────────────────────────────────
 
@@ -2213,7 +2286,7 @@ function jhd_normalize_home_about_strip(array $cfg): array {
     $defaults = [
         'enabled' => 1,
         'title' => 'آشنایی با جامعة‌الهدی',
-        'text' => 'پایگاه علمی و آموزشی برای نشر معارف اسلامی، دروس حوزوی و پژوهش‌های دینی.',
+        'text' => 'مدرسه علمیهٔ جامعة‌الهدی در دشت برچی کابل؛ آموزش و پژوهش علوم اسلامی، دروس حوزوی و پژوهش‌های دینی.',
         'link_label' => 'دربارهٔ مدرسه',
         'tone' => 'green',
     ];

@@ -6,7 +6,7 @@ require_once __DIR__ . '/../../includes/media.php';
 require_once __DIR__ . '/../../includes/content-delete.php';
 
 $error = '';
-$values = ['title'=>'','description'=>'','author'=>'','translator'=>'','publisher'=>'','publish_year'=>'','pages'=>'','toc'=>'','sort_order'=>'0','status'=>'published'];
+$values = ['title'=>'','description'=>'','author'=>'','translator'=>'','publisher'=>'','publish_year'=>'','pages'=>'','toc'=>'','sort_order'=>'0','status'=>'published','seo_title'=>'','seo_description'=>''];
 $selectedTopics = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     beginContentUploadScope();
@@ -21,6 +21,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'toc'=>trim((string)($_POST['toc'] ?? '')),
         'sort_order'=>(int)($_POST['sort_order'] ?? 0),
         'status'=>in_array($_POST['status'] ?? '', ['published','draft'], true) ? $_POST['status'] : 'draft',
+        'seo_title'=>trim((string)($_POST['seo_title'] ?? '')),
+        'seo_description'=>trim((string)($_POST['seo_description'] ?? '')),
     ]);
     $selectedTopics = validatedTopicIds((array)($_POST['topic_ids'] ?? []));
     if (!verifyCsrfToken($_POST[CSRF_TOKEN_NAME] ?? '')) {
@@ -33,8 +35,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $slug = uniqueSlug('books', $values['title']);
             // The record is deliberately created before files; random file keys then
             // live at uploads/books/book-{id}/ and are independent of mutable titles.
-            $insert = $db->prepare("INSERT INTO books (title,slug,description,author,translator,publisher,publish_year,pages,toc,is_featured,sort_order,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NOW(),NOW()) RETURNING id");
-            $insert->execute([$values['title'],$slug,$values['description'] ?: null,$values['author'] ?: null,$values['translator'] ?: null,$values['publisher'] ?: null,$values['publish_year'] ?: null,$values['pages'] ?: null,$values['toc'] ?: null,!empty($_POST['is_featured']) ? 1 : 0,$values['sort_order'],$values['status']]);
+            jhd_ensure_seo_columns();
+            $insert = $db->prepare("INSERT INTO books (title,slug,description,author,translator,publisher,publish_year,pages,toc,is_featured,sort_order,status,created_at,updated_at,seo_title,seo_description) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NOW(),NOW(),?,?) RETURNING id");
+            $insert->execute([$values['title'],$slug,$values['description'] ?: null,$values['author'] ?: null,$values['translator'] ?: null,$values['publisher'] ?: null,$values['publish_year'] ?: null,$values['pages'] ?: null,$values['toc'] ?: null,!empty($_POST['is_featured']) ? 1 : 0,$values['sort_order'],$values['status'],$values['seo_title'] ?: null,$values['seo_description'] ?: null]);
             $bookId = (int)$insert->fetchColumn();
             $insert->closeCursor();
             if ($bookId < 1) throw new RuntimeException('شناسه کتاب ایجاد نشد.');
@@ -97,6 +100,7 @@ $allTopics = getTopics();
     <div class="mt-3"><label class="form-label">فایل‌های تکمیلی</label><input type="file" class="form-control" name="attachment_files[]" multiple accept="*/*"><div class="form-text">تمام فرمت‌ها؛ فایل‌های ناشناخته به‌صورت پیوست دانلودی ذخیره می‌شوند. حداکثر ۱۵۰ مگابایت برای هر فایل.</div></div>
   </div></section>
 </div><aside class="col-lg-4">
+  <section class="admin-card mb-3"><div class="admin-card-header">تنظیمات SEO (اختیاری)</div><div class="admin-card-body"><div class="mb-3"><label class="form-label" for="seo_title_bc">عنوان SEO</label><input class="form-control" id="seo_title_bc" name="seo_title" maxlength="300" value="<?= sanitize((string)$values['seo_title']) ?>" placeholder="خالی = عنوان کتاب"><p class="form-text mb-0">در صورت خالی‌بودن، عنوان کتاب استفاده می‌شود.</p></div><div class="mb-2"><label class="form-label" for="seo_description_bc">توضیحات متا</label><textarea class="form-control" id="seo_description_bc" name="seo_description" rows="3" maxlength="500" placeholder="خالی = توضیح / معرفی کتاب"><?= sanitize((string)$values['seo_description']) ?></textarea><p class="form-text mb-0">توصیف کوتاه یکتای این صفحه برای نتایج جستجو (حدود ۱۵۰ نویسه).</p></div></div></section>
   <section class="admin-card mb-3"><div class="admin-card-header">انتشار</div><div class="admin-card-body"><label class="form-label">وضعیت</label><select class="form-select mb-3" name="status"><option value="draft" <?= $values['status']==='draft'?'selected':'' ?>>پیش‌نویس</option><option value="published" <?= $values['status']==='published'?'selected':'' ?>>منتشرشده</option></select><label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="is_featured" value="1"><span class="form-check-label">نمایش ویژه</span></label><button class="btn btn-success w-100" type="submit">ایجاد کتاب و پوشهٔ اختصاصی</button></div></section>
   <section class="admin-card mb-3">
     <div class="admin-card-header"><i class="bi bi-stars ms-1"></i>انتخاب رسانه شاخص</div>
