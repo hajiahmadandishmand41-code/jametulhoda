@@ -106,6 +106,12 @@ function findPlaceholders(html, pagePath) {
 
 // Extract candidate links from HTML.
 function extractLinks(html, base) {
+  // Attribute extraction must ignore <script>/<style> blocks: inline JS builds
+  // hrefs by string concatenation (e.g. href="' + escapeHtml(item.path) + '"),
+  // and those fragments are not real links a crawler can follow.
+  const markup = html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ');
   const found = new Set();
   const patterns = [
     /href\s*=\s*"([^"]*)"/gi,
@@ -119,13 +125,13 @@ function extractLinks(html, base) {
     /content\s*=\s*"([^"]*\/search[^"]*)"/gi, // JSON-LD SearchAction target
   ];
   for (const re of patterns) {
-    for (const m of html.matchAll(re)) {
+    for (const m of markup.matchAll(re)) {
       const p = toInternalPath(m[1], base);
       if (p) found.add(p);
     }
   }
   // srcset="a 1x, b 2x"
-  for (const m of html.matchAll(/srcset\s*=\s*"([^"]*)"/gi)) {
+  for (const m of markup.matchAll(/srcset\s*=\s*"([^"]*)"/gi)) {
     for (const part of m[1].split(',')) {
       const p = toInternalPath(part.trim().split(/\s+/)[0] || '', base);
       if (p) found.add(p);

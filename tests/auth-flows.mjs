@@ -246,12 +246,16 @@ const staff = await newClient();
 
     const { csrf } = await csrfFrom(guest, loginUrl);
     const login = await guest.post(loginUrl, { form: { csrf_token: csrf, identifier: staffName, password: staffPass2, remember: '1' } });
-    const cookie = login.headers()['set-cookie'] || '';
-    check('X session cookie is HttpOnly', /HttpOnly/i.test(String(cookie)), String(cookie).split(';')[0]);
-    const cookieExpiry = Date.parse((String(cookie).match(/Expires=([^;]+)/i) || [])[1] || '');
-    check('X remember-me cookie remains valid for at least 29 days', Number.isFinite(cookieExpiry) && cookieExpiry >= Date.now() + 29 * 24 * 60 * 60 * 1000, String(cookie).split(';')[0]);
-    check('X session id is long and random', /=\s*([a-f0-9]{26,})/i.test(cookie), '');
-    check('X login rotates the session id', !cookie.includes(csrf || '__no_csrf__'), '');
+    const setCookies = login.headersArray().filter((h) => h.name.toLowerCase() === 'set-cookie').map((h) => String(h.value));
+    check('X session cookie is HttpOnly', setCookies.some((c) => /HttpOnly/i.test(c)), setCookies[0] ? setCookies[0].split(';')[0] : '');
+    // The login response emits several Set-Cookie headers for the session name (session
+    // start, id rotation, remember-me). The longest-lived one is the remember-me cookie.
+    const rememberExpiry = Math.max(0, ...setCookies
+      .map((c) => Date.parse((c.match(/expires=([^;]+)/i) || [])[1] || ''))
+      .filter(Number.isFinite));
+    check('X remember-me cookie remains valid for at least 29 days', rememberExpiry >= Date.now() + 29 * 24 * 60 * 60 * 1000, setCookies.map((c) => c.split(';')[0] + ' | ' + ((c.match(/expires=([^;]+)/i) || [])[1] || '')).join(' ~ '));
+    check('X session id is long and random', setCookies.some((c) => /=\s*([a-f0-9]{26,})/i.test(c)), '');
+    check('X login rotates the session id', setCookies.every((c) => !c.includes(csrf || '__no_csrf__')), '');
     const noCsrf = await guest.post('/admin/profile', { form: { action: 'password', current_password: staffPass2, new_password: 'Hijacked!12345', confirm_password: 'Hijacked!12345' } });
     check('X POST without CSRF is refused', noCsrf.status() === 200 && !noCsrf.headers()['location'], String(noCsrf.status()));
     check('X rejected CSRF did not change the password', (await guest.get(dashUrl)).status() === 200, '');
@@ -286,7 +290,7 @@ for (const path of ['/missing-page-xyz', '/config/local.php', '/install.php', '/
         },
     });
     const galleryHtml = await upload.text();
-    check('N image upload accepted', upload.status() === 200 && galleryHtml.includes('تصویر با موفقیت آپلود شد'), String(upload.status()));
+    check('N image upload accepted', upload.status() === 200 && galleryHtml.includes('فایل با موفقیت آپلود شد'), String(upload.status()));
     const stored = galleryHtml.match(/data-copy-url="([^"]+)"/)?.[1] || '';
     check('N uploaded media exposes a public URL', stored.startsWith('/uploads/'), stored);
     if (stored) {

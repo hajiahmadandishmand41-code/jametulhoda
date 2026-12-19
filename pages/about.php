@@ -4,7 +4,7 @@
  */
 $pageTitle = 'درباره مدرسه جامعه‌الهدی';
 $metaTitleOverride = 'درباره مدرسه جامعه‌الهدی | معرفی، تاریخچه، بنیان‌گذار و فعالیت‌ها';
-$pageDesc = 'معرفی رسمی مدرسه علمیه جامعه‌الهدی کابل؛ مرکز علمی، آموزشی و پژوهشی علوم اسلامی در کابل، افغانستان؛ تأسیس ۱۴۰۲ هجری شمسی به بنیان‌گذاری آیت‌الله محمدحسین حلیمی؛ آموزش، پژوهش و معارف قرآن و عترت.';
+$pageDesc = 'معرفی رسمی مدرسه علمیه جامعه‌الهدی در دشت برچی کابل؛ مرکز علمی، آموزشی و پژوهشی علوم اسلامی در کابل، افغانستان؛ تأسیس ۱۴۰۲ هجری شمسی به بنیان‌گذاری آیت‌الله محمدحسین حلیمی؛ آموزش، پژوهش و معارف قرآن و عترت.';
 require_once __DIR__ . '/../includes/header.php';
 
 $aboutPhone = getSetting('phone', SITE_PHONE);
@@ -105,6 +105,7 @@ $aboutMapUrl = safeExternalUrl((string)getSetting('map_url', SITE_MAP_URL));
                             <li><strong>نام رسمی:</strong> مدرسه علمیه جامعه‌الهدی کابل</li>
                             <li><strong>بنیان‌گذار:</strong> <?= sanitize(defined('SITE_FOUNDER') ? SITE_FOUNDER : 'آیت‌الله محمدحسین حلیمی') ?></li>
                             <li><strong>سال تأسیس:</strong> <?= sanitize(defined('SITE_FOUNDING_YEAR_SH') ? SITE_FOUNDING_YEAR_SH : '۱۴۰۲ هجری شمسی') ?> — کابل، افغانستان</li>
+                            <li><strong>محل فعالیت:</strong> کابل، دشت برچی</li>
                             <li><strong>نام‌های دیگر همین مؤسسه:</strong> <?= sanitize(implode('، ', array_filter(defined('SITE_ALT_NAMES') ? SITE_ALT_NAMES : []))) ?></li>
                         </ul>
                     </div>

@@ -18,6 +18,11 @@
     referrerPolicy: 'same-origin',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
     body: body.toString()
+  }).then(function (response) {
+    // Consume the response body: an unread body on a no-store response keeps
+    // the request in a "loading" state forever (it cannot be spooled to the
+    // cache), stalling anything that waits for network idle. It is a few bytes.
+    return response && response.text ? response.text() : null;
   }).catch(function () {
     // Analytics must never interrupt reading, authentication or navigation.
   });

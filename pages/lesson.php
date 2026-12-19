@@ -104,7 +104,7 @@ $interactionHtml = jhd_render_interactions([
 <div class="jhd-section">
  <div class="container">
 <?php
-$lessonPageCfg = jhd_internal_page_config('lesson');
+$lessonPageCfg = jhd_internal_page_config('lesson_detail');
 $lessonMediaPref = jhd_get_featured_media_pref('lesson', (int)$lesson['id']);
 $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
 ?>
@@ -131,6 +131,8 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
       <?php if ($lesson['featured_image']): ?>
       <figure class="jhd-article-figure"><img src="<?= imgUrl($lesson['featured_image']) ?>" alt="<?= sanitize($lesson['title']) ?>" loading="lazy" decoding="async"></figure>
       <?php endif; ?>
+
+      <?= $interactionHtml ?>
 
       
 
@@ -178,10 +180,10 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
 
       <?php if ($lesson['content']): ?>
       <div class="jhd-prose mt-4" itemprop="description"><?= safeRichText($lesson['content']) ?></div>
+
       <?php elseif (!$audioUrl && !$videoUrl): ?>
       <p class="text-muted mt-4">متن این درس هنوز ثبت نشده است.</p>
       <?php endif; ?>
-      <?= $interactionHtml ?>
       <?php if ($interactionHtml === ''): ?>
       <section class="jhd-share">
         <span><i class="bi bi-share ms-1"></i> اشتراک‌گذاری:</span>

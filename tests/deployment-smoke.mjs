@@ -80,12 +80,29 @@ const { routes, aliases } = routesFromConfig();
 const postOnlyRoutes = new Set([
   '/admin/content/gallery', '/admin/content/media',
   '/admin/posts/gallery.php', '/admin/posts/media-manage.php',
+  '/api/visitor/ping', '/api/mobile/contact',
+  '/api/mobile/auth/register', '/api/mobile/auth/login', '/api/mobile/auth/profile',
+  '/api/mobile/auth/change-password', '/api/mobile/auth/logout',
+  '/admin/storage/direct',
 ]);
-const detailRoutesWithoutId = new Set(['/book', '/speech']);
+const detailRoutesWithoutId = new Set([
+  '/book', '/speech', '/read',
+  '/api/mobile/post', '/api/mobile/book', '/api/mobile/topic',
+]);
+// Parameter-dependent JSON endpoints answer a clean 422 "invalid_request" for a
+// bare GET — that is their documented error contract, not a broken route.
+const validationRoutes = new Set([
+  '/api/mobile/lesson', '/api/mobile/media-item', '/api/mobile/likes',
+  '/api/interactions/likes', '/api/interactions/likes.php',
+  '/api/interactions/comments', '/api/interactions/comments.php',
+]);
+const authRequiredRoutes = new Set(['/api/mobile/auth/me']);
 for (const route of routes) {
   if (route === '/php/migrate' || route === '/php/migrate.php') continue; // token-protected by design
   const expect = postOnlyRoutes.has(route) ? [405]
     : detailRoutesWithoutId.has(route) ? [404]
+    : validationRoutes.has(route) ? [422]
+    : authRequiredRoutes.has(route) ? [401]
     : [200];
   await hit(`GET ${route}`, route, { expect });
 }
@@ -95,8 +112,15 @@ for (const route of ['/articles/', '/topics/', '/news/', '/books/', '/lessons/',
   await hit(`GET ${route}`, route, { expect: [200] });
 }
 
-// 3) Aliases.
-for (const alias of aliases) await hit(`GET ${alias}`, alias, { expect: [200] });
+// 3) Aliases (same method/detail contract as their canonical spelling).
+for (const alias of aliases) {
+  const expect = postOnlyRoutes.has(alias) ? [405]
+    : detailRoutesWithoutId.has(alias) ? [404]
+    : validationRoutes.has(alias) ? [422]
+    : authRequiredRoutes.has(alias) ? [401]
+    : [200];
+  await hit(`GET ${alias}`, alias, { expect });
+}
 
 // 4) Query URLs (mod_rewrite-free spelling).
 for (const p of ['articles', 'topics', 'news', 'reports', 'books', 'lessons', 'research',

@@ -655,17 +655,28 @@ function jhd_post_archive(array $posts, array $opts = []): string {
         jhd_preload_post_topics($posts);
         $html .= jhd_grid_open('jhd-archive-rows');
         foreach ($posts as $post) {
-            $html .= renderPostCard($post, [
-                'row'          => true,
-                'col'          => 'col-12',
-                'excerpt'      => 130,
-                'cta'          => (string)($opts['cta'] ?? 'ادامه مطلب'),
-                'show_media'   => $showMedia,
-                'show_excerpt' => $showExcerpt,
-                'show_date'    => $showDate,
-                'show_meta'    => $showMeta,
-                'show_topics'  => $showTopics,
-            ]);
+            $rowType = (string)($post['post_type'] ?? '');
+            $html .= in_array($rowType, ['article', 'research'], true)
+                ? renderEditorialRow($post, [
+                    'excerpt'      => 130,
+                    'cta'          => (string)($opts['cta'] ?? 'ادامه مطلب'),
+                    'show_media'   => $showMedia,
+                    'show_excerpt' => $showExcerpt,
+                    'show_date'    => $showDate,
+                    'show_meta'    => $showMeta,
+                    'show_topics'  => $showTopics,
+                ])
+                : renderPostCard($post, [
+                    'row'          => true,
+                    'col'          => 'col-12',
+                    'excerpt'      => 130,
+                    'cta'          => (string)($opts['cta'] ?? 'ادامه مطلب'),
+                    'show_media'   => $showMedia,
+                    'show_excerpt' => $showExcerpt,
+                    'show_date'    => $showDate,
+                    'show_meta'    => $showMeta,
+                    'show_topics'  => $showTopics,
+                ]);
         }
         $html .= jhd_grid_close();
     }
@@ -897,6 +908,27 @@ function renderTopicCard(array $topic, array $opts = []): string {
 }
 
 /** کارت ویدیو/صوت — همان کارت با دکمهٔ پخش روی قاب رسانه. */
+/**
+ * نشانی هر آیتم رسانه: پیوند به والد (مطلب/درس) یا صفحهٔ خود رسانه.
+ * از همین یک تابع در کارت رسانه و کارت ریلز استفاده می‌شود تا هرگز از هم
+ * جدا نشوند (درسِ ثبت‌شده به‌صورت «صوت» نباید به /post/… بشکند).
+ */
+function jhd_media_item_href(array $media, array $opts = []): string {
+    if (!empty($opts['url'])) return (string)$opts['url'];
+    $kind = (string)($media['kind'] ?? ($media['media_kind'] ?? 'video'));
+    $id = (int)($media['id'] ?? ($media['media_id'] ?? 0));
+    $target = (string)($media['target'] ?? '');
+    $slug = (string)($media['slug'] ?? $media['post_slug'] ?? '');
+    if ($target === 'lesson') return lessonUrl($slug);
+    if ($target === 'post') {
+        return postUrl(['slug' => $slug, 'post_type' => (string)($media['post_type'] ?? '')]);
+    }
+    if (!empty($media['post_slug'])) {
+        return postUrl(['slug' => (string)$media['post_slug'], 'post_type' => (string)($media['post_type'] ?? '')]);
+    }
+    return mediaUrl($kind === 'audio' ? 'audio' : 'video', $id);
+}
+
 function renderMediaCard(array $media, array $opts = []): string {
     $showMedia = !array_key_exists('show_media', $opts) || !empty($opts['show_media']);
     $showDate = !array_key_exists('show_date', $opts) || !empty($opts['show_date']);
@@ -907,20 +939,7 @@ function renderMediaCard(array $media, array $opts = []): string {
     // The link must follow the owner: a lesson that was filed as "audio" has
     // no post route, so linking it to /post/<slug> produced a 404.
     $target = (string)($media['target'] ?? '');
-    $slug = (string)($media['slug'] ?? $media['post_slug'] ?? '');
-    $href = $opts['url'] ?? (
-        $target === 'lesson' ? lessonUrl($slug)
-            : ($target === 'post' ? postUrl([
-                'slug' => $slug,
-                'post_type' => (string)($media['post_type'] ?? ''),
-            ])
-            : (!empty($media['post_slug'])
-                ? postUrl([
-                    'slug' => (string)$media['post_slug'],
-                    'post_type' => (string)$media['post_type'] ?? '',
-                ])
-                : mediaUrl($kind, $id)))
-    );
+    $href = jhd_media_item_href($media, $opts);
     $parent = trim((string)($media['post_title'] ?? $media['parent_title'] ?? ''));
     $meta = [];
     if ($parent !== '' && $parent !== $title) $meta[] = ['icon' => 'bi-link-45deg', 'text' => $parent];
@@ -962,6 +981,94 @@ function renderAudioRow(array $media, array $opts = []): string {
     $media['kind'] = 'audio';
     $opts['cta'] = $opts['cta'] ?? 'گوش دادن';
     return renderMediaCard($media, $opts);
+}
+
+/**
+ * کارت ریلز — قاب عمودی (۹:۱۶) با پیش‌نمایش ویدیویی بی‌صدای درون‌خط،
+ * الهام‌گرفته از ریلز شبکه‌های اجتماعی؛ برای ویدیوهای کوتاه صفحهٔ اصلی.
+ *
+ * نکات:
+ *  - ویدیو preload="none" است؛ هیچ بایتی پیش از تعامل یا دیده‌شدن قاب
+ *    دانلود نمی‌شود (اینترنت کم‌سرعت افغانستان).
+ *  - عنوان زیر قاب یک <a> واقعی می‌ماند تا موتور جستجو کارت را لینک‌دار
+ *    ببیند و صفحهٔ جزئیات رسانه از صفحهٔ اصلی لینک داخلی بگیرد.
+ *  - دکمهٔ پخش، پیش‌نمایش را در همان قاب روشن/خاموش می‌کند (بی‌صدا،
+ *    مطابق قواعد autoplay مرورگرها).
+ */
+function renderReelCard(array $media, array $opts = []): string {
+    $kind = (string)($media['kind'] ?? ($media['media_kind'] ?? 'video'));
+    if ($kind !== 'video') return '';
+    $src = trim((string)($media['path'] ?? ($media['file_path'] ?? ($media['featured_video'] ?? ($media['video_file'] ?? '')))));
+    if ($src === '') return '';
+    $title = trim((string)($media['title'] ?? ($media['post_title'] ?? '')));
+    if ($title === '') $title = 'ویدیو';
+    $href = jhd_media_item_href($media, $opts);
+    $poster = trim((string)($media['thumbnail'] ?? ($media['featured_image'] ?? '')));
+    $posterUrl = $poster !== '' ? imgUrl($poster) : '';
+    $fileUrl = imgUrl($src);
+    if ($fileUrl === '') return '';
+    $dateRaw = trim((string)($media['published_at'] ?? $media['created_at'] ?? ''));
+    $dateLabel = $dateRaw !== '' ? persianDate($dateRaw) : '';
+    $speaker = trim((string)($media['speaker'] ?? ($media['parent_title'] ?? '')));
+    $metaBits = array_filter([$speaker, $dateLabel], static fn($v): bool => $v !== '');
+    $meta = implode(' · ', $metaBits);
+    $duration = trim((string)($media['duration'] ?? ''));
+    $titleAttr = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
+
+    $html = '<article class="jhd-reel-card">';
+    $html .= '<div class="jhd-reel-card__frame">';
+    $html .= '<video class="jhd-reel-card__video" muted playsinline loop preload="none"'
+        . ($posterUrl !== '' ? ' poster="' . htmlspecialchars($posterUrl, ENT_QUOTES, 'UTF-8') . '"' : '')
+        . ' data-jhd-reel-video aria-label="پیش‌نمایش ویدیو: ' . $titleAttr . '">'
+        . '<source src="' . htmlspecialchars($fileUrl, ENT_QUOTES, 'UTF-8') . '" type="video/mp4">'
+        . '</video>';
+    $html .= '<button type="button" class="jhd-reel-card__toggle" data-jhd-reel-toggle'
+        . ' aria-pressed="false" aria-label="پخش یا توقف پیش‌نمایش ویدیو: ' . $titleAttr . '">'
+        . '<i class="bi bi-play-fill" aria-hidden="true"></i></button>';
+    $html .= '<span class="jhd-reel-card__badge"><i class="bi bi-camera-reels" aria-hidden="true"></i> ریلز</span>';
+    if ($duration !== '') {
+        $html .= '<span class="jhd-media-duration">' . htmlspecialchars($duration, ENT_QUOTES, 'UTF-8') . '</span>';
+    }
+    $html .= '</div>'; // frame
+    $html .= '<h3 class="jhd-reel-card__title"><a href="' . htmlspecialchars($href, ENT_QUOTES, 'UTF-8') . '">' . $titleAttr . '</a></h3>';
+    if ($meta !== '') {
+        $html .= '<p class="jhd-reel-card__meta">' . htmlspecialchars($meta, ENT_QUOTES, 'UTF-8') . '</p>';
+    }
+    $html .= '</article>';
+    return $html;
+}
+
+/**
+ * نوار ریلز — ردیف افقیِ قابل پیمایش از کارت‌های ریلز، با دکمه‌های جابه‌جایی
+ * (دسکتاپ) و اسکرول-اسنپ (موبایل). فقط ویدیوها را نشان می‌دهد؛ اگر هیچ
+ * ویدیویی در ردیف‌ها نباشد رشتهٔ خالی برمی‌گردد تا بخش رندر نشود.
+ */
+function jhd_render_reels(array $rows, array $sectionCfg = []): string {
+    $items = '';
+    $count = 0;
+    foreach ($rows as $row) {
+        $rowKind = (string)($row['media_kind'] ?? ($row['kind'] ?? ''));
+        // آیتم‌های غیر ویدیویی (صوت/تصویر) در نوار ریلز جایی ندارند؛
+        // مطالب دارای featured_video هم پذیرفته می‌شوند.
+        if ($rowKind !== 'video' && $rowKind !== '' ) continue;
+        $card = renderReelCard($row, ['eager' => $count < 2]);
+        if ($card === '') continue;
+        $items .= '<li class="jhd-reels__item">' . $card . '</li>';
+        $count++;
+        if ($count >= 12) break;
+    }
+    if ($items === '') return '';
+    $GLOBALS['JHD_NEEDS_REELS'] = true;
+    $label = trim((string)($sectionCfg['title'] ?? '')) !== '' ? (string)$sectionCfg['title'] : 'ویدیوهای کوتاه';
+    return '<div class="jhd-reels" data-jhd-reels>'
+        . '<div class="jhd-reels__controls">'
+        . '<button type="button" class="jhd-reels__nav" data-jhd-reels-prev aria-label="ویدیوهای قبلی"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>'
+        . '<button type="button" class="jhd-reels__nav" data-jhd-reels-next aria-label="ویدیوهای بعدی"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>'
+        . '</div>'
+        . '<ul class="jhd-reels__track" data-jhd-reels-track tabindex="0" aria-label="' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '">'
+        . $items
+        . '</ul>'
+        . '</div>';
 }
 
 /** کارت سند/PDF با پیوند مطالعهٔ آنلاین. */
@@ -1339,7 +1446,7 @@ function jhd_lead_story(array $post, array $opts = []): string {
  */
 function jhd_render_section_items(array $rows, string $kind, string $mode = 'auto', array $sectionCfg = []): string {
     if (!$rows) return '';
-    $allowedModes = ['auto', 'rows', 'grid', 'list', 'horizontal', 'featured', 'video', 'slider', 'minimal', 'combined'];
+    $allowedModes = ['auto', 'rows', 'grid', 'list', 'horizontal', 'featured', 'video', 'slider', 'reels', 'minimal', 'combined'];
     $mode = in_array($mode, $allowedModes, true) ? $mode : 'auto';
     $showMedia   = !array_key_exists('show_media', $sectionCfg) || !empty($sectionCfg['show_media']);
     $showExcerpt = !array_key_exists('show_excerpt', $sectionCfg) || !empty($sectionCfg['show_excerpt']);
@@ -1358,6 +1465,14 @@ function jhd_render_section_items(array $rows, string $kind, string $mode = 'aut
     ];
     if (!empty($sectionCfg['cta'])) {
         $baseCardOpts['cta'] = (string)$sectionCfg['cta'];
+    }
+
+    // حالت ریلز: نوار افقی ویدیوهای کوتاه. اگر هیچ ویدیویی در میان ردیف‌ها
+    // نباشد، به نمایش عادی برمی‌گردیم تا بخش بی‌دلیل خالی نماند.
+    if ($mode === 'reels') {
+        $reelsHtml = jhd_render_reels($rows, $sectionCfg);
+        if ($reelsHtml !== '') return $reelsHtml;
+        $mode = 'grid';
     }
 
     $renderSingle = static function (array $row, array $cardOpts) use ($kind): string {

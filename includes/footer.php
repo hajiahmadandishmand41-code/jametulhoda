@@ -148,5 +148,9 @@ $jhdCopyrightYear = $jhdCopyrightYearParts['year'] ?? (int)date('Y');
 <?php if (!empty($GLOBALS['JHD_NEEDS_MAHDI_BANNER'])): ?>
 <script src="<?= asset('js/mahdi-banner.js') ?>" defer></script>
 <?php endif; ?>
+<?php if (!empty($GLOBALS['JHD_NEEDS_REELS'])): ?>
+<!-- نوار ریلز (ویدیوهای کوتاه) فقط در صفحه‌هایی که آن را رندر می‌کنند. -->
+<script src="<?= asset('js/reels.js') ?>" defer></script>
+<?php endif; ?>
 </body>
 </html>

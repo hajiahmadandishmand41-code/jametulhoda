@@ -1,8 +1,8 @@
 <?php
 /** Persistent editorial homepage; legacy query routes are kept intact. */
-$metaTitleOverride = 'مدرسه جامعه‌الهدی | اخبار و مقالات علوم اسلامی';
+$metaTitleOverride = 'مدرسه جامعه‌الهدی کابل | اخبار، مقالات و دروس علوم اسلامی';
 $pageTitle = 'مدرسه جامعه‌الهدی';
-$pageDesc = 'پایگاه علمی مدرسه جامعه‌الهدی؛ تازه‌ترین اخبار مدرسه، مقالات و پژوهش‌های علوم اسلامی.';
+$pageDesc = 'پایگاه علمی مدرسه جامعه‌الهدی در کابل؛ تازه‌ترین اخبار مدرسه، مقالات و پژوهش‌های علوم اسلامی، دروس حوزوی و ویدیوهای کوتاه.';
 require_once __DIR__ . '/config/config.php';
 
 // Resolve the query route before conditionally loading authentication.
@@ -159,7 +159,7 @@ foreach ($layout as $key => $section) {
         } elseif ($key === 'topics') {
             $rows = array_slice(getTopicsByIds($secManualIds), 0, $section['limit']);
         }
-    } elseif ($secTopicId > 0 && in_array($key, array_merge($postKeys, ['books', 'lessons', 'media']), true)) {
+    } elseif ($secTopicId > 0 && in_array($key, array_merge($postKeys, ['books', 'lessons', 'media', 'videos']), true)) {
         if (in_array($key, $postKeys, true)) {
             $topicPostType = match ($key) {
                 'news'          => 'news',
@@ -180,8 +180,19 @@ foreach ($layout as $key => $section) {
         } elseif ($key === 'lessons') {
             $tRows = getLessonsByTopic($secTopicId, ['limit' => $section['limit'] * 3, 'sort' => $opts['sort']]);
             $rows = array_slice($dropShown($tRows, 'lesson') ?: $tRows, 0, $section['limit']);
-        } elseif ($key === 'media') {
-            $rows = getMediaByTopic($secTopicId, ['limit' => $section['limit'], 'sort' => $opts['sort']]);
+        } elseif ($key === 'media' || $key === 'videos') {
+            // getMediaByTopic takes (topicId, limit, sort) — not an options array.
+            $tMedia = getMediaByTopic($secTopicId, $section['limit'] * 3, $opts['sort']);
+            $tRows = [];
+            foreach ($tMedia as $mediaRow) {
+                if ($key === 'videos' && ($mediaRow['media_kind'] ?? $mediaRow['kind'] ?? '') !== 'video') continue;
+                $ownerKey = !empty($mediaRow['post_id']) ? 'post:' . (int)$mediaRow['post_id']
+                    : (!empty($mediaRow['lesson_id']) ? 'lesson:' . (int)$mediaRow['lesson_id'] : '');
+                if ($ownerKey !== '' && isset($shownKeys[$ownerKey])) continue;
+                $tRows[] = $mediaRow;
+                if (count($tRows) >= $section['limit']) break;
+            }
+            $rows = $tRows;
         }
     } else {
         switch ($key) {
@@ -213,6 +224,21 @@ foreach ($layout as $key => $section) {
                 }
                 $rows = $mediaRows;
                 break;
+            case 'videos':
+                // ویدیوهای کوتاه (ریلز) — اگر همه به مطالب نمایش‌داده‌شده تعلق
+                // داشتند، بخش خالی نمی‌ماند و ویدیوها همچنان نشان داده می‌شوند.
+                $videoRows = [];
+                $videoFallback = [];
+                foreach (getLatestVideos(min(24, $section['limit'] * 3)) as $mediaRow) {
+                    if (count($videoFallback) < $section['limit']) $videoFallback[] = $mediaRow;
+                    $ownerKey = !empty($mediaRow['post_id']) ? 'post:' . (int)$mediaRow['post_id']
+                        : (!empty($mediaRow['lesson_id']) ? 'lesson:' . (int)$mediaRow['lesson_id'] : '');
+                    if ($ownerKey !== '' && isset($shownKeys[$ownerKey])) continue;
+                    $videoRows[] = $mediaRow;
+                    if (count($videoRows) >= $section['limit']) break;
+                }
+                $rows = $videoRows ?: $videoFallback;
+                break;
         }
     }
     echo jhd_render_home_banners($key);
@@ -233,9 +259,10 @@ foreach ($layout as $key => $section) {
         'lessons' => 'lesson',
         'topics'  => 'topic',
         'media'   => 'media',
+        'videos'  => 'media',
         default   => 'post',
     };
-    $archive = ['news' => 'news', 'announcements' => 'announcements', 'writing' => 'articles', 'research' => 'articles', 'books' => 'books', 'lessons' => 'lessons', 'media' => 'media'][$key] ?? null;
+    $archive = ['news' => 'news', 'announcements' => 'announcements', 'writing' => 'articles', 'research' => 'articles', 'books' => 'books', 'lessons' => 'lessons', 'media' => 'media', 'videos' => 'videos'][$key] ?? null;
     $defaultMoreUrl = $archive ? url($archive, $key === 'research' ? ['type' => 'research'] : []) : '';
     $customMoreUrl = trim((string)($section['more_url'] ?? ''));
     $moreUrl = $customMoreUrl !== '' ? (str_starts_with($customMoreUrl, 'http') || str_starts_with($customMoreUrl, '/') ? $customMoreUrl : url($customMoreUrl)) : $defaultMoreUrl;
