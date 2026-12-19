@@ -101,6 +101,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+$breadcrumbs = [
+    ['name' => 'صفحه اصلی', 'url' => url()],
+    ['name' => 'تماس با ما', 'url' => url('contact')],
+];
+$breadcrumbsJsonLd = breadcrumbsJsonLd($breadcrumbs);
+
 require_once __DIR__ . '/../includes/header.php';
 ?>
 

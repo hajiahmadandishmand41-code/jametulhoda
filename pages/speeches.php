@@ -5,6 +5,12 @@
  */
 $pageTitle = 'سخنرانی‌ها';
 $pageDesc  = 'فهرست کامل سخنرانی‌های مدرسه جامعه‌الهدی — جستجو بر اساس عنوان، سخنران و تاریخ';
+$breadcrumbs = [
+    ['name' => 'صفحه اصلی', 'url' => url()],
+    ['name' => 'سخنرانی‌ها', 'url' => url('speeches')],
+];
+$breadcrumbsJsonLd = breadcrumbsJsonLd($breadcrumbs);
+
 require_once __DIR__ . '/../includes/header.php';
 
 $db = jhd_db(); // null → the page renders with its own empty state

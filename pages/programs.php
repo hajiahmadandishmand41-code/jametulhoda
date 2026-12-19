@@ -16,6 +16,12 @@ jhd_validate_pagination($page, $total, $limit, 'برنامه‌ها', url('progr
 $noindexSeo = ($total === 0);
 
 
+$breadcrumbs = [
+    ['name' => 'صفحه اصلی', 'url' => url()],
+    ['name' => 'برنامه‌های آموزشی', 'url' => url('programs')],
+];
+$breadcrumbsJsonLd = breadcrumbsJsonLd($breadcrumbs);
+
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="breadcrumb-bar"><div class="container"><nav><ol class="breadcrumb mb-0">

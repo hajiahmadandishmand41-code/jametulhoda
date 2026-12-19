@@ -28,6 +28,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $sources     = trim($_POST['sources'] ?? '');
         $author_name = trim($_POST['author_name'] ?? '');
         $speaker     = trim($_POST['speaker'] ?? '');
+        $seo_title       = trim($_POST['seo_title'] ?? '');
+        $seo_description = trim($_POST['seo_description'] ?? '');
         $allowedTypes=['report','article','research','qa','announcement','speech','news','program','religious'];
         $post_type   = $fixedPostType !== '' ? $fixedPostType : (in_array($_POST['post_type'] ?? '', $allowedTypes) ? $_POST['post_type'] : 'article');
         // Untyped editor requests may have been submitted before the type-aware
@@ -60,6 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $admin2 = currentAdmin();
             $db = getDB();
             ensureFeaturedVideoColumn();
+            jhd_ensure_seo_columns();
             try {
                 // ── ترتیب تضمین‌شدهٔ انتشار ─────────────────────────────────
                 // ۱) ثبت محتوا و دریافت شناسهٔ واقعی. اگر مدیر پیش از ذخیره
@@ -72,17 +75,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmt = $db->prepare(
                         "UPDATE posts SET title=?, slug=?, summary=?, content=?, sources=?, author_name=?, speaker=?,
                                 post_type=?, page_section=?, category_id=?, author_id=?, status=?, is_featured=?,
-                                published_at=?, updated_at=NOW()
+                                published_at=?, updated_at=NOW(), seo_title=?, seo_description=?
                          WHERE id=?"
                     );
-                    $stmt->execute([$title, $slug, $summary ?: null, $content ?: null, $sources ?: null, $author_name ?: null, $speaker ?: null, $post_type, $page_section, $category_id ?: null, $admin2['id'], $status, $is_featured, $pub_date, $draftId]);
+                    $stmt->execute([$title, $slug, $summary ?: null, $content ?: null, $sources ?: null, $author_name ?: null, $speaker ?: null, $post_type, $page_section, $category_id ?: null, $admin2['id'], $status, $is_featured, $pub_date, $seo_title ?: null, $seo_description ?: null, $draftId]);
                     $postId = $draftId;
                 } else {
                     $stmt = $db->prepare(
-                        "INSERT INTO posts (title, slug, summary, content, sources, author_name, speaker, featured_image, featured_video, post_type, page_section, category_id, author_id, status, is_featured, published_at, created_at, updated_at)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW()) RETURNING id"
+                        "INSERT INTO posts (title, slug, summary, content, sources, author_name, speaker, featured_image, featured_video, post_type, page_section, category_id, author_id, status, is_featured, published_at, created_at, updated_at, seo_title, seo_description)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW(), ?, ?) RETURNING id"
                     );
-                    $stmt->execute([$title, $slug, $summary ?: null, $content ?: null, $sources ?: null, $author_name ?: null, $speaker ?: null, $post_type, $page_section, $category_id ?: null, $admin2['id'], $status, $is_featured, $pub_date]);
+                    $stmt->execute([$title, $slug, $summary ?: null, $content ?: null, $sources ?: null, $author_name ?: null, $speaker ?: null, $post_type, $page_section, $category_id ?: null, $admin2['id'], $status, $is_featured, $pub_date, $seo_title ?: null, $seo_description ?: null]);
                     $postId = (int)$stmt->fetchColumn();
                 }
                 $stmt->closeCursor();
@@ -347,6 +350,25 @@ $formPostType = $fixedPostType !== '' ? $fixedPostType : (string)($_POST['post_t
         </div>
 
         <div class="col-lg-4">
+            <!-- تنظیمات SEO -->
+            <div class="admin-card mb-3">
+                <div class="admin-card-header">تنظیمات SEO (اختیاری)</div>
+                <div class="admin-card-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="seo_title_c">عنوان SEO</label>
+                        <input type="text" name="seo_title" id="seo_title_c" class="form-control" maxlength="300"
+                               value="<?= sanitize($_POST['seo_title'] ?? '') ?>" placeholder="خالی = عنوان مطلب">
+                        <p class="form-text mb-0">در صورت خالی‌بودن، عنوان مطلب در عنوان صفحه و اشتراک‌گذاری‌ها استفاده می‌شود.</p>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label" for="seo_description_c">توضیحات متا</label>
+                        <textarea name="seo_description" id="seo_description_c" class="form-control" rows="3" maxlength="500"
+                                  placeholder="خالی = خلاصه مطلب"><?= sanitize($_POST['seo_description'] ?? '') ?></textarea>
+                        <p class="form-text mb-0">توصیف کوتاه یکتای این صفحه برای نتایج جستجو (حدود ۱۵۰ نویسه).</p>
+                    </div>
+                </div>
+            </div>
+
             <div class="admin-card mb-3">
                 <div class="admin-card-header">انتشار</div>
                 <div class="admin-card-body">

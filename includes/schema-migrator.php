@@ -102,6 +102,8 @@ function jhd_run_schema_migration(): array {
     }
 
     require_once __DIR__ . '/functions.php';
+    // ستون‌های اختیاری SEO برای جداول محتوا (افزودنی و ایدمپوتنت).
+    jhd_ensure_seo_columns();
     $tables = [];
     foreach (JHD_CORE_TABLES as $table) {
         $tables[$table] = jhd_core_table_exists($db, $table);

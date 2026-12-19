@@ -39,9 +39,11 @@ try {
     error_log('lesson view count read failed: ' . get_class($e));
 }
 
-$pageTitle=$lesson['title'];
+$pageTitle=trim((string)($lesson['seo_title'] ?? '')) !== '' ? trim((string)$lesson['seo_title']) : $lesson['title'];
 $canonicalOverride=lessonUrl($lesson);
-$pageDesc=$lesson['summary'] ? excerpt($lesson['summary'],160) : excerpt(strip_tags($lesson['content'] ?? ''),160);
+$pageDesc=trim((string)($lesson['seo_description'] ?? '')) !== ''
+    ? trim((string)$lesson['seo_description'])
+    : ($lesson['summary'] ? excerpt($lesson['summary'],160) : excerpt(strip_tags($lesson['content'] ?? ''),160));
 $lessonJsonLd = lessonJsonLd($lesson);
 
 $audioUrl = $lesson['audio_file'] ? imgUrl((string)$lesson['audio_file']) : '';
@@ -129,7 +131,7 @@ $resolvedLessonMedia = jhd_resolve_featured_media($lesson, 'lesson');
       </header>
 
       <?php if ($lesson['featured_image']): ?>
-      <figure class="jhd-article-figure"><img src="<?= imgUrl($lesson['featured_image']) ?>" alt="<?= sanitize($lesson['title']) ?>" loading="lazy" decoding="async"></figure>
+      <figure class="jhd-article-figure"><img src="<?= imgUrl($lesson['featured_image']) ?>" alt="<?= sanitize($lesson['title']) ?>"<?= jhdImageDimsAttrs($lesson['featured_image']) ?> loading="lazy" decoding="async"></figure>
       <?php endif; ?>
 
       <?= $interactionHtml ?>

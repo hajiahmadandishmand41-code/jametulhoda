@@ -165,7 +165,7 @@ require_once __DIR__ . '/../includes/header.php';
 <div class="jhd-side-card mt-3">
 <h3><i class="bi bi-link-45deg" aria-hidden="true"></i><?= $media['ref_type'] === 'post' ? 'مطلب مرتبط' : 'درس مرتبط' ?></h3>
 <div class="d-flex gap-2 align-items-center">
-<?php if ($poster): ?><img src="<?= htmlspecialchars($poster, ENT_QUOTES) ?>" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px" loading="lazy"><?php endif; ?>
+<?php if ($poster): ?><img src="<?= htmlspecialchars($poster, ENT_QUOTES) ?>" alt="" width="56" height="56" style="width:56px;height:56px;object-fit:cover;border-radius:8px" loading="lazy"><?php endif; ?>
 <a href="<?= $parentUrl ?>" class="fw-bold small"><?= sanitize($parent['title']) ?></a>
 </div>
 </div>

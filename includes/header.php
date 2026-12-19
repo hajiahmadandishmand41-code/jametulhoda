@@ -305,7 +305,7 @@ $ogImgType = $ogImg !== '' ? imageMimeFromUrl($ogImg) : '';
 <meta property="og:image:height" content="<?= (int)SITE_LOGO_HEIGHT ?>">
 <?php endif; ?>
 <?php endif; ?>
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:card" content="<?= $ogImg !== '' ? 'summary_large_image' : 'summary' ?>">
 <meta name="twitter:title" content="<?= sanitize($metaTitle) ?>">
 <meta name="twitter:description" content="<?= sanitize($metaDesc) ?>">
 <?php if ($ogImg !== ''): ?>

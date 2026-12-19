@@ -54,10 +54,12 @@ try {
     error_log('book view count read failed: ' . get_class($e));
 }
 
-$pageTitle = $book['title'];
+$pageTitle = trim((string)($book['seo_title'] ?? '')) !== '' ? trim((string)$book['seo_title']) : $book['title'];
 $canonicalOverride = bookUrl($book);
 $rawBookDesc = excerpt($book['description'] ?? $book['toc'] ?? '', 160);
-$pageDesc = $rawBookDesc !== '' ? $rawBookDesc : ('کتاب «' . $book['title'] . '» در کتابخانه دیجیتال مدرسه جامعه‌الهدی');
+$pageDesc = trim((string)($book['seo_description'] ?? '')) !== ''
+    ? trim((string)$book['seo_description'])
+    : ($rawBookDesc !== '' ? $rawBookDesc : ('کتاب «' . $book['title'] . '» در کتابخانه دیجیتال مدرسه جامعه‌الهدی'));
 
 /*
  * NB: the local variable used to be called `$canonicalUrl`, which shadowed the
